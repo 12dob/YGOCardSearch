@@ -9,7 +9,21 @@
 > - 首次使用需自备本机 YGOPro2 的 `cards.cdb` 与卡图目录，运行 `build_data.py` 生成索引；禁卡表用 `build_banlist.py` 从本机 `lflist.conf` 生成。
 > - AI 分析需自备 OpenAI 兼容端点：复制 `ai_config.example.json` 为 `ai_config.json` 并填写（该文件已在 `.gitignore` 中，不会上传）。
 > - 可选的 **ygo-judge 规则引擎**（用于 AI 实跑验证 FTK）是独立依赖，采用 **AGPL-3.0** 许可；本项目代码同样采用 AGPL-3.0。
-> - 脚本中的卡库 / 卡组路径默认是作者本机的 YGOPro2 目录， clones 后请按自己的环境调整（详见各脚本顶部常量与「路径设置」）。
+> - 脚本中的卡库 / 卡组路径默认是作者本机的 YGOPro2 目录；**不用改脚本**，首次打开网页会弹出配置引导，直接在界面里填路径即可。
+> - **启动**：macOS 双击 `启动.command`，Windows 双击 `启动.bat`（都需 Python 3）。详见「四、快速开始」。
+
+## 界面预览
+
+<table>
+<tr>
+<td align="center"><b>① 卡片检索（语义搜索 + 20+ 分面筛选）</b><br><img src="docs/screenshot-search.jpg" alt="卡片检索主页" width="680"></td>
+<td align="center"><b>② 首次配置引导（路径 / 大模型 / 卡组目录）</b><br><img src="docs/screenshot-setup.jpg" alt="配置引导" width="680"></td>
+</tr>
+<tr>
+<td align="center"><b>③ 卡组展开流程图（分支染色 / 多标签连线 / 备注）</b><br><img src="docs/screenshot-canvas.jpg" alt="展开图画布" width="680"></td>
+<td align="center"><b>④ AI FTK 分析（废件核算 / 修正建议 / 追问）</b><br><img src="docs/screenshot-ai.jpg" alt="AI 分析" width="680"></td>
+</tr>
+</table>
 
 ---
 
@@ -97,6 +111,28 @@ python3 ocr_fallback.py --verify 20 # 抽检，量化 OCR 到底有多差
 ---
 
 ## 四、快速开始
+
+### 按系统选启动方式（先看这里）
+
+| 系统 | 双击这个文件 | 前提 | 说明 |
+|---|---|---|---|
+| **macOS** | `启动.command` | 已装 Python 3 | 首次可能要右键→打开；支持 launchd 常驻托管（开机自启） |
+| **Windows** | `启动.bat` | 已装 Python 3 且勾选「Add Python to PATH」 | 自动找 `py -3` 或 `python`，启动后自动开浏览器 |
+
+两个脚本做的事一样：**缺索引就生成 → 启动本地服务 → 浏览器打开 `http://127.0.0.1:8777/`**。
+**首次使用网页会自动弹出「配置引导」**，按引导填好卡库/卡图/卡组路径即可（见下）。
+
+> 没有 Python？去 https://www.python.org/downloads/ 装 3.10+，Windows 安装时**务必勾选 Add Python to PATH**。
+> 命令行手动启动（两系统通用）：`python build_data.py --gzip` 然后 `python serve.py --open`。
+
+### 首次配置引导（两个系统都要做一次）
+
+卡数据不随软件分发。首次打开网页会自动弹出配置引导，依次填：
+1. **卡库 / 卡图路径**：先装 MyCard / YGOPro2，访达 `Shift+Command+G`（Win 资源管理器地址栏）粘贴游戏目录，卡库=`cdb/cards.cdb`，卡图=`picture/card` 文件夹，填完点「重新生成索引」。
+2. **大模型接口**（可选，仅 AI 分析要用）：OpenAI 兼容的 base_url / model / api_key。
+3. **卡组文件夹**：你的 `.ydk` 卡组目录，用于导入。
+
+路径只存本机服务端，不会上传。
 
 ### 方式 A：双击启动（最省事）
 

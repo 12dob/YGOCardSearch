@@ -39,6 +39,17 @@ DEFAULT_ROOT = Path.home() / "Library/Application Support/MyCardLibrary/ygopro2"
 DEFAULT_PICS = DEFAULT_ROOT / "picture/card"
 DEFAULT_DECK = DEFAULT_ROOT / "deck"
 DECK_CFG = HERE / "deckpath.json"
+PATHS_CFG = HERE / "paths.json"   # 配置引导：卡库 cdb / 卡图目录 / 卡组目录
+
+def _saved_cdb():
+    """配置引导读取已保存的 cdb 路径，缺省为默认位置。"""
+    if PATHS_CFG.is_file():
+        try:
+            p = json.loads(PATHS_CFG.read_text(encoding="utf-8")).get("cdb")
+            if p: return p
+        except Exception:
+            pass
+    return str(DEFAULT_ROOT / "cdb/cards.cdb")
 
 IMG_RE = re.compile(r"^/img/(\d{1,12})\.(jpg|jpeg|png|webp)$", re.I)
 
@@ -2047,20 +2058,64 @@ class Handler(BaseHTTPRequestHandler):
                           "text/plain; charset=utf-8", "no-cache")
 
     def api_config(self):
-        """GET/POST /api/config → 读/写卡组目录路径"""
+        """GET/POST /api/config → 读/写路径；兼容 deck，扩展 pics/cdb。"""
         if self.command == "POST":
             try:
                 body = json.loads(self._read_body().decode("utf-8"))
-                nd = Path(body.get("deck", "")).expanduser()
             except Exception:
                 return self._json(400, {"ok": False, "msg": "bad json"})
-            if not nd.is_dir():
-                return self._json(200, {"ok": False, "msg": "目录不存在", "deck": str(nd)})
-            CONFIG["deck"] = nd
-            DECK_CFG.write_text(json.dumps({"deck": str(nd)}, ensure_ascii=False),
-                                encoding="utf-8")
-            return self._json(200, {"ok": True, "deck": str(nd)})
-        return self._json(200, {"ok": True, "deck": str(CONFIG["deck"])})
+            saved = {}
+            if "deck" in body:
+                nd = Path(str(body.get("deck", ""))).expanduser()
+                if not nd.is_dir():
+                    return self._json(200, {"ok": False, "msg": "卡组目录不存在", "deck": str(nd)})
+                CONFIG["deck"] = nd
+                saved["deck"] = str(nd)
+            if "pics" in body:
+                np = Path(str(body.get("pics", ""))).expanduser()
+                if not np.is_dir():
+                    return self._json(200, {"ok": False, "msg": "卡图目录不存在", "pics": str(np)})
+                CONFIG["pics"] = np            # /img/ 即时生效
+                saved["pics"] = str(np)
+            if "cdb" in body:
+                nc = Path(str(body.get("cdb", ""))).expanduser()
+                if not nc.is_file():
+                    return self._json(200, {"ok": False, "msg": "cards.cdb 文件不存在", "cdb": str(nc)})
+                saved["cdb"] = str(nc)
+            if not saved:
+                return self._json(400, {"ok": False, "msg": "没有可设置的路径"})
+            paths = {}
+            if PATHS_CFG.is_file():
+                try: paths = json.loads(PATHS_CFG.read_text(encoding="utf-8"))
+                except Exception: pass
+            for k in ("pics", "cdb"):
+                if k in saved: paths[k] = saved[k]
+            PATHS_CFG.write_text(json.dumps(paths, ensure_ascii=False, indent=2), encoding="utf-8")
+            if "deck" in saved:
+                DECK_CFG.write_text(json.dumps({"deck": saved["deck"]}, ensure_ascii=False), encoding="utf-8")
+            return self._json(200, {"ok": True, **saved})
+        def exists(p, is_dir: bool):
+            q = Path(p).expanduser()
+            return q.is_dir() if is_dir else q.is_file()
+        deck_s, pics_s, cdb_s = str(CONFIG["deck"]), str(CONFIG["pics"]), _saved_cdb()
+        return self._json(200, {"ok": True, "deck": deck_s, "pics": pics_s, "cdb": cdb_s,
+                                "deckOk": exists(deck_s, True),
+                                "picsOk": exists(pics_s, True),
+                                "cdbOk": exists(cdb_s, False),
+                                "ready": exists(deck_s, True) and exists(pics_s, True) and exists(cdb_s, False)})
+
+    def api_rebuild(self):
+        """POST /api/rebuild → 跑固定的 build_data.py（不接受外部参数，避免命令注入）"""
+        try:
+            cp = subprocess.run([sys.executable, str(HERE / "build_data.py")],
+                                capture_output=True, text=True, timeout=600, cwd=str(HERE))
+            if cp.returncode == 0:
+                return self._json(200, {"ok": True, "out": cp.stdout[-2000:]})
+            return self._json(200, {"ok": False, "msg": (cp.stderr or cp.stdout)[-1000:]})
+        except subprocess.TimeoutExpired:
+            return self._json(200, {"ok": False, "msg": "重建超时（>600s）"})
+        except Exception as e:
+            return self._json(200, {"ok": False, "msg": str(e)})
 
     # ------------------------------------------------------ 大模型分析 API
     def api_ai_config(self):
@@ -2501,6 +2556,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.api_decks()
         if path == "/api/config":
             return self.api_config()
+        if path == "/api/rebuild" and self.command == "POST":
+            return self.api_rebuild()
         if path == "/api/save":
             return self.api_save(path)
         if path.startswith("/api/deck/"):
@@ -2602,6 +2659,14 @@ def main():
             pass
     if pics is None or not Path(pics).exists():
         pics = DEFAULT_PICS
+    # 配置引导里保存的卡图目录优先（除非命令行显式指定）
+    if a.pics is None and PATHS_CFG.is_file():
+        try:
+            pp = json.loads(PATHS_CFG.read_text(encoding="utf-8")).get("pics")
+            if pp and Path(pp).expanduser().is_dir():
+                pics = Path(pp).expanduser()
+        except Exception:
+            pass
 
     CONFIG["pics"] = Path(pics)
 

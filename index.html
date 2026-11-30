@@ -47,6 +47,9 @@
   </div>
 
   <div class="hdr-right">
+    <button class="btn" id="setupBtn" title="首次使用配置引导：设置卡库/卡图路径、大模型接口、卡组文件夹">
+      <span>⚙</span><span>配置</span>
+    </button>
     <button class="btn" id="themeBtn" title="自定义主题颜色">
       <span>🎨</span><span>主题</span>
     </button>
@@ -396,6 +399,58 @@
       <div class="compare-canvas" id="rpCanvas"></div>
     </div>
     <div class="canvas-hint">滚轮缩放 · 拖动平移 · 双击空白重置 · 三击空白关闭</div>
+  </div>
+</div>
+
+<!-- 配置引导弹层 -->
+<div class="overlay" id="setupOverlay">
+  <div class="setup-modal">
+    <button class="modal-close" id="setupClose" title="关闭">✕</button>
+    <div class="setup-head">
+      <h2>⚙ 首次使用配置引导</h2>
+      <p>本工具不内置卡数据（版权原因），需先安装 <b>MyCard / YGOPro2</b> 并把它们的文件夹路径填到这里。依次设置 ① 卡库/卡图 → ② 大模型 → ③ 卡组文件夹，路径只存本机，不会上传。</p>
+    </div>
+    <div class="setup-steps">
+      <button class="setup-tab on" data-step="1">① 文件路径</button>
+      <button class="setup-tab" data-step="2">② 大模型</button>
+      <button class="setup-tab" data-step="3">③ 卡组文件夹</button>
+    </div>
+
+    <section class="setup-pane on" data-pane="1">
+      <div class="setup-guide">
+        <b>怎么找到这两个路径：</b>
+        <ol>
+          <li>先安装并打开一次 <b>MyCard</b>（或 YGOPro2），让它下载好卡图与卡库。</li>
+          <li>在访达按 <code>Shift+Command+G</code>，粘贴 <code>~/Library/Application Support/MyCardLibrary/ygopro2</code> 回车，进入这个文件夹。</li>
+          <li>卡库就是里面 <code>cdb/cards.cdb</code> 这个文件；卡图目录是 <code>picture/card</code> 这个文件夹。</li>
+          <li>把它们的完整路径粘贴到下面输入框（可带 <code>~/</code>），保存后重建索引即可。</li>
+        </ol>
+      </div>
+      <p><label>cards.cdb 路径<br><input id="suCdb" spellcheck="false" placeholder="~/Library/Application Support/MyCardLibrary/ygopro2/cdb/cards.cdb"></label></p>
+      <p><label>卡图目录（改完即时生效）<br><input id="suPics" spellcheck="false" placeholder="~/Library/Application Support/MyCardLibrary/ygopro2/picture/card"></label></p>
+      <div class="setup-status" id="suPathStatus"></div>
+      <div class="setup-actions">
+        <button class="btn" id="suPathSave">保存路径</button>
+        <button class="btn" id="suRebuild">重新生成索引</button>
+      </div>
+      <div class="setup-cmd" id="suCmd"></div>
+    </section>
+
+    <section class="setup-pane" data-pane="2">
+      <p class="setup-tip">大模型用于「展开图画布 → 🤖 分析」：自动查卡、验证 combo、给出修正画布。接口需为 OpenAI 兼容格式，key 只存服务端。</p>
+      <p><label>base_url<br><input id="suBase" spellcheck="false" placeholder="http://127.0.0.1:3425/v1"></label></p>
+      <p><label>model<br><input id="suModel" spellcheck="false" placeholder="gpt-4o-mini"></label></p>
+      <p><label>api_key（留空 = 不修改）<br><input id="suKey" type="password" placeholder="sk-..."></label></p>
+      <div class="setup-status" id="suAiStatus"></div>
+      <div class="setup-actions"><button class="btn" id="suAiSave">保存大模型配置</button></div>
+    </section>
+
+    <section class="setup-pane" data-pane="3">
+      <p class="setup-tip">导入 YDK 卡组时读取的文件夹。填好后点「导入」按钮即可列出该目录下的 .ydk 文件。</p>
+      <p><label>卡组文件夹路径<br><input id="suDeck" spellcheck="false" placeholder="~/Library/Application Support/MyCardLibrary/ygopro2/deck"></label></p>
+      <div class="setup-status" id="suDeckStatus"></div>
+      <div class="setup-actions"><button class="btn" id="suDeckSave">保存卡组目录</button></div>
+    </section>
   </div>
 </div>
 

@@ -15,6 +15,8 @@ data/*.log
 
 # ===== AI 配置（含本地模型地址/key，提交 template 即可）=====
 ai_config.json
+paths.json
+deckpath.json
 
 # ===== 个人画布/会话产物 =====
 画布-*.json

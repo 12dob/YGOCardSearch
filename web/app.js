@@ -222,11 +222,104 @@ function bindTheme() {
 
 
 /* ============================================================
+   配置引导（首次使用：文件路径 / 大模型 / 卡组目录）
+   ============================================================ */
+function setupStatus(id, msg, ok) {
+  const el = $(id);
+  if (!el) return;
+  el.textContent = msg || '';
+  el.className = 'setup-status' + (msg ? (ok ? ' ok' : ' err') : '');
+}
+
+async function openSetup() {
+  const ov = $('#setupOverlay');
+  if (!ov) return;
+  ov.classList.add('open');
+  if (MODE === 'file') {
+    setupStatus('#suPathStatus', '本地文件模式：路径/模型配置需通过服务版（启动.command）设置。', false);
+    return;
+  }
+  const [cfg, ai] = await Promise.all([
+    apiJSON('api/config') || {},
+    apiJSON('api/ai/config') || {}
+  ]);
+  if ($('#suCdb')) $('#suCdb').value = cfg.cdb || '';
+  if ($('#suPics')) $('#suPics').value = cfg.pics || '';
+  if ($('#suDeck')) $('#suDeck').value = cfg.deck || '';
+  if ($('#suBase')) $('#suBase').value = ai.base_url || '';
+  if ($('#suModel')) $('#suModel').value = ai.model || '';
+  if ($('#suKey')) $('#suKey').placeholder = ai.has_key ? '已保存，留空则不修改' : 'sk-...';
+  const parts = [];
+  parts.push('卡库 ' + (cfg.cdbOk ? '✓' : '✗ 缺失') + ' ' + (cfg.cdb || '（默认）'));
+  parts.push('卡图 ' + (cfg.picsOk ? '✓' : '✗ 缺失') + ' ' + (cfg.pics || '（默认）'));
+  parts.push('卡组 ' + (cfg.deckOk ? '✓' : '✗ 缺失'));
+  setupStatus('#suPathStatus', parts.join(' · '), !!(cfg.ready));
+  const cmd = $('#suCmd');
+  if (cmd) cmd.innerHTML = '重建索引命令（在本目录终端执行，或点「重新生成索引」）：<br>'
+    + '<code>python3 build_data.py</code>';
+}
+
+function bindSetup() {
+  $('#setupBtn')?.addEventListener('click', (e) => { e.stopPropagation(); openSetup(); });
+  $('#setupClose')?.addEventListener('click', () => $('#setupOverlay')?.classList.remove('open'));
+  $('#setupOverlay')?.addEventListener('click', (e) => {
+    if (e.target.id === 'setupOverlay') $('#setupOverlay').classList.remove('open');
+  });
+  document.querySelectorAll('.setup-tab').forEach(tab =>
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.setup-tab').forEach(t => t.classList.toggle('on', t === tab));
+      document.querySelectorAll('.setup-pane').forEach(p =>
+        p.classList.toggle('on', p.dataset.pane === tab.dataset.step));
+    }));
+  $('#suPathSave')?.addEventListener('click', async () => {
+    const cdb = ($('#suCdb')?.value || '').trim();
+    const pics = ($('#suPics')?.value || '').trim();
+    if (!cdb && !pics) { setupStatus('#suPathStatus', '请填写卡库或卡图路径', false); return; }
+    const body = {};
+    if (cdb) body.cdb = cdb;
+    if (pics) body.pics = pics;
+    const r = await apiJSON('api/config', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+    });
+    if (r && r.ok) setupStatus('#suPathStatus', '✓ 已保存（卡图目录即时生效；卡库需重建索引）', true);
+    else setupStatus('#suPathStatus', (r && r.msg) || '保存失败', false);
+  });
+  $('#suRebuild')?.addEventListener('click', async () => {
+    setupStatus('#suPathStatus', '正在重建索引，请稍候…', true);
+    const r = await apiJSON('api/rebuild', { method: 'POST' });
+    if (r && r.ok) setupStatus('#suPathStatus', '✓ 索引已重建，请刷新页面', true);
+    else setupStatus('#suPathStatus', (r && r.msg) || '重建失败，请手动执行命令', false);
+  });
+  $('#suAiSave')?.addEventListener('click', async () => {
+    const body = {
+      base_url: ($('#suBase')?.value || '').trim(),
+      model: ($('#suModel')?.value || '').trim()
+    };
+    const key = ($('#suKey')?.value || '').trim();
+    if (key) body.api_key = key;
+    const r = await apiJSON('api/ai/config', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+    });
+    setupStatus('#suAiStatus', (r && r.ok) ? '✓ 大模型配置已保存' : ((r && r.msg) || '保存失败'), !!(r && r.ok));
+  });
+  $('#suDeckSave')?.addEventListener('click', async () => {
+    const deck = ($('#suDeck')?.value || '').trim();
+    if (!deck) { setupStatus('#suDeckStatus', '请填写卡组目录', false); return; }
+    const r = await apiJSON('api/config', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ deck })
+    });
+    setupStatus('#suDeckStatus', (r && r.ok) ? ('✓ 卡组目录已设为 ' + r.deck) : ((r && r.msg) || '保存失败'), !!(r && r.ok));
+  });
+}
+
+
+/* ============================================================
    启动
    ============================================================ */
 async function boot() {
   MODE = location.protocol === 'file:' ? 'file' : 'http';
   bindTheme();
+  bindSetup();
   loadFav();
   try {
     const data = await loadData();
@@ -255,6 +348,12 @@ async function boot() {
   const b = $('#boot');
   b.classList.add('hide');
   setTimeout(() => b.remove(), 340);
+
+  // 首次使用 / 路径未就绪 → 自动弹出配置引导
+  if (MODE === 'http') {
+    const cfg = await apiJSON('api/config');
+    if (cfg && cfg.ready === false) setTimeout(() => openSetup(), 420);
+  }
 }
 
 async function loadData() {

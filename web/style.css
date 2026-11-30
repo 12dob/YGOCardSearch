@@ -1850,3 +1850,37 @@ body.negate #excludeBtn { color: #ff9189; border-color: color-mix(in srgb, var(-
 .theme-swatches { display: flex; gap: 6px; flex-wrap: wrap; }
 .theme-swatches button { width: 24px; height: 24px; border: 2px solid rgba(255,255,255,.2); border-radius: 50%; cursor: pointer; }
 .theme-swatches button:hover { border-color: #fff; transform: scale(1.12); }
+
+/* ===== 配置引导弹层 ===== */
+.setup-modal { position: relative; width: min(620px, calc(100vw - 32px)); max-height: min(88vh, 760px); overflow: auto;
+  padding: 24px 26px; border: 1px solid var(--line); border-radius: 14px;
+  background: var(--panel); box-shadow: 0 20px 70px rgba(0,0,0,.6); }
+.setup-head h2 { margin: 0 0 6px; font-size: 20px; color: var(--gold-2); }
+.setup-head p { margin: 0 0 16px; font-size: 12px; line-height: 1.6; color: var(--txt-3); }
+.setup-steps { display: flex; gap: 8px; margin-bottom: 16px; border-bottom: 1px solid var(--line); }
+.setup-tab { padding: 9px 14px; border: 0; border-bottom: 2px solid transparent; background: none;
+  color: var(--txt-3); font-size: 13px; cursor: pointer; }
+.setup-tab:hover { color: var(--gold-2); }
+.setup-tab.on { color: var(--gold-2); border-bottom-color: var(--gold); font-weight: 700; }
+.setup-pane { display: none; }
+.setup-pane.on { display: block; }
+.setup-tip { margin: 0 0 14px; padding: 10px 12px; border-radius: 8px; font-size: 11px; line-height: 1.65;
+  color: var(--txt-2); background: color-mix(in srgb, var(--gold) 8%, transparent); border: 1px solid color-mix(in srgb, var(--gold) 18%, transparent); }
+.setup-pane label { display: block; margin: 0 0 12px; font-size: 11px; color: var(--txt-3); }
+.setup-pane input { width: 100%; margin-top: 4px; padding: 9px 11px; box-sizing: border-box;
+  border: 1px solid var(--line); border-radius: 7px; background: var(--bg-raised); color: var(--txt); font-size: 12px; }
+.setup-pane input:focus { outline: none; border-color: var(--gold); }
+.setup-status { min-height: 18px; margin: 4px 0 10px; font-size: 11px; line-height: 1.5; color: var(--txt-3); }
+.setup-status.ok { color: #7fd6a2; }
+.setup-status.err { color: #ff8278; }
+.setup-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.setup-actions .btn { min-height: 34px; padding: 0 14px; font-size: 12px; }
+.setup-cmd { margin-top: 14px; padding: 10px 12px; border-radius: 8px; font-size: 11px; line-height: 1.6;
+  color: var(--txt-3); background: var(--bg-raised); border: 1px solid var(--line); }
+.setup-cmd code { color: var(--gold-2); font-size: 11px; }
+.setup-guide { margin: 0 0 14px; padding: 11px 13px; border-radius: 8px; font-size: 11px; line-height: 1.7;
+  color: var(--txt-2); background: color-mix(in srgb, var(--gold) 7%, transparent); border: 1px solid color-mix(in srgb, var(--gold) 20%, transparent); }
+.setup-guide b { color: var(--gold-2); }
+.setup-guide ol { margin: 6px 0 0; padding-left: 18px; }
+.setup-guide li { margin: 3px 0; }
+.setup-guide code { color: var(--gold-2); font-size: 11px; }
