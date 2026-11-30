@@ -2722,8 +2722,9 @@ def main():
     CONFIG["deck"] = deck_path
 
     if not (HERE / "data/cards.json").is_file():
-        print("[!] 还没生成索引，先跑：python3 build_data.py")
-        return 1
+        # 首次启动无索引也要开服务：配置引导页依赖 /api/config 等接口，
+        # 引导用户填卡库路径后点“重建索引”即可生成 cards.json。
+        print("[!] 还没生成索引，请先完成首次配置引导并重建索引")
 
     print(f"  索引   {HERE / 'data/cards.json'}")
     print(f"  卡图   {pics}")
