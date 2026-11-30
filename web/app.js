@@ -234,6 +234,7 @@ function setupStatus(id, msg, ok) {
 async function openSetup() {
   const ov = $('#setupOverlay');
   if (!ov) return;
+  ov.style.zIndex = '6000';  // 首次无索引时 #boot(5000) 全屏压在上面，临时抬高引导页确保可见
   ov.classList.add('open');
   if (MODE === 'file') {
     setupStatus('#suPathStatus', '本地文件模式：路径/模型配置需通过服务版（启动.command）设置。', false);
@@ -260,10 +261,11 @@ async function openSetup() {
 }
 
 function bindSetup() {
+  const _closeSetup = () => { const ov = $('#setupOverlay'); ov?.classList.remove('open'); if (ov) ov.style.zIndex = ''; };
   $('#setupBtn')?.addEventListener('click', (e) => { e.stopPropagation(); openSetup(); });
-  $('#setupClose')?.addEventListener('click', () => $('#setupOverlay')?.classList.remove('open'));
+  $('#setupClose')?.addEventListener('click', _closeSetup);
   $('#setupOverlay')?.addEventListener('click', (e) => {
-    if (e.target.id === 'setupOverlay') $('#setupOverlay').classList.remove('open');
+    if (e.target.id === 'setupOverlay') _closeSetup();
   });
   document.querySelectorAll('.setup-tab').forEach(tab =>
     tab.addEventListener('click', () => {
