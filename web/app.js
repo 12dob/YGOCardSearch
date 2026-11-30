@@ -246,6 +246,11 @@ async function openSetup() {
   ]);
   if ($('#suCdb')) $('#suCdb').value = cfg.cdb || '';
   if ($('#suPics')) $('#suPics').value = cfg.pics || '';
+  if ($('#suRoot')) {
+    let root = cfg.cdb || '';
+    root = root.replace(/\/?cdb\/cards\.cdb$/i, '').replace(/\\cdb\\cards\.cdb$/i, '');
+    $('#suRoot').value = root;
+  }
   if ($('#suDeck')) $('#suDeck').value = cfg.deck || '';
   if ($('#suBase')) $('#suBase').value = ai.base_url || '';
   if ($('#suModel')) $('#suModel').value = ai.model || '';
@@ -273,6 +278,25 @@ function bindSetup() {
       document.querySelectorAll('.setup-pane').forEach(p =>
         p.classList.toggle('on', p.dataset.pane === tab.dataset.step));
     }));
+  $('#suRootApply')?.addEventListener('click', async () => {
+    let root = ($('#suRoot')?.value || '').trim().replace(/[\\/]+$/, '');
+    if (!root) { setupStatus('#suRootStatus', '请填写 ygopro2 根目录', false); return; }
+    setupStatus('#suRootStatus', '正在配置路径…', true);
+    const sep = root.includes('\\') ? '\\' : '/';
+    const cdb = root + sep + 'cdb' + sep + 'cards.cdb';
+    const pics = root + sep + 'picture' + sep + 'card';
+    if ($('#suCdb')) $('#suCdb').value = cdb;
+    if ($('#suPics')) $('#suPics').value = pics;
+    const r = await apiJSON('api/config', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cdb, pics })
+    });
+    if (!r || !r.ok) { setupStatus('#suRootStatus', '路径未生效：' + ((r && r.msg) || '请确认填写的是 ygopro2 根目录'), false); return; }
+    setupStatus('#suRootStatus', '✓ 路径已保存，正在重建索引，请稍候…', true);
+    const rb = await apiJSON('api/rebuild', { method: 'POST' });
+    if (rb && rb.ok) setupStatus('#suRootStatus', '✓ 配置完成，索引已重建。刷新页面即可使用。', true);
+    else setupStatus('#suRootStatus', '路径已保存，但索引重建失败：' + ((rb && rb.msg) || ''), false);
+  });
   $('#suPathSave')?.addEventListener('click', async () => {
     const cdb = ($('#suCdb')?.value || '').trim();
     const pics = ($('#suPics')?.value || '').trim();

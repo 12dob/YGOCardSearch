@@ -421,16 +421,23 @@
 
     <section class="setup-pane on" data-pane="1">
       <div class="setup-guide">
-        <b>怎么找到这两个路径：</b>
+        <b>最省事的填法：只填一个文件夹目录。</b>
         <ol>
           <li>先安装并打开一次 <b>MyCard</b>（或 YGOPro2），让它下载好卡图与卡库。</li>
-          <li>在访达按 <code>Shift+Command+G</code>，粘贴 <code>~/Library/Application Support/MyCardLibrary/ygopro2</code> 回车，进入这个文件夹。</li>
-          <li>卡库就是里面 <code>cdb/cards.cdb</code> 这个文件；卡图目录是 <code>picture/card</code> 这个文件夹。</li>
-          <li>把它们的完整路径粘贴到下面输入框（可带 <code>~/</code>），保存后重建索引即可。</li>
+          <li>下滑到最下面有个「浏览本地文件」，点进去 <b>ygopro2</b> 文件夹，把这个文件夹的地址粘贴到下面的输入框（Mac 默认是 <code>~/Library/Application Support/MyCardLibrary/ygopro2</code>，Windows 一般在 <code>C:\Users\你\AppData\…\ygopro2</code>）。</li>
+          <li>点「自动配置并索引」，系统会自动填好卡库 / 卡图路径并重建索引，下载的数据文件就配好了。</li>
         </ol>
       </div>
-      <p><label>cards.cdb 路径<br><input id="suCdb" spellcheck="false" placeholder="~/Library/Application Support/MyCardLibrary/ygopro2/cdb/cards.cdb"></label></p>
-      <p><label>卡图目录（改完即时生效）<br><input id="suPics" spellcheck="false" placeholder="~/Library/Application Support/MyCardLibrary/ygopro2/picture/card"></label></p>
+      <p><label>ygopro2 根目录（只填这一个即可）<br><input id="suRoot" spellcheck="false" placeholder="~/Library/Application Support/MyCardLibrary/ygopro2"></label></p>
+      <div class="setup-status" id="suRootStatus"></div>
+      <div class="setup-actions">
+        <button class="btn" id="suRootApply">自动配置并索引</button>
+      </div>
+      <details style="margin-top:6px">
+        <summary style="cursor:pointer;font-size:11px;color:var(--txt-3)">高级：手动填完整路径</summary>
+        <p><label>cards.cdb 路径<br><input id="suCdb" spellcheck="false" placeholder="~/Library/Application Support/MyCardLibrary/ygopro2/cdb/cards.cdb"></label></p>
+        <p><label>卡图目录（改完即时生效）<br><input id="suPics" spellcheck="false" placeholder="~/Library/Application Support/MyCardLibrary/ygopro2/picture/card"></label></p>
+      </details>
       <div class="setup-status" id="suPathStatus"></div>
       <div class="setup-actions">
         <button class="btn" id="suPathSave">保存路径</button>
