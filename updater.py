@@ -20,10 +20,9 @@ RELEASE_DL = f"https://github.com/{REPO}/releases/latest/download/"
 
 # 国内加速前缀，按顺序尝试；留空列表 = 直连
 MIRRORS = [
+    "https://ghproxy.net/",     # 实测最快，优先
     "https://ghfast.top/",
-    "https://ghproxy.net/",
-    "https://mirror.ghproxy.com/",
-    "",  # 最后兜底直连
+    "",  # 直连兜底
 ]
 UA = {"User-Agent": "YGOCardSearch-Updater/1.0"}
 
@@ -93,8 +92,9 @@ def downloads_dir() -> Path:
 
 
 def download_update(version: str | None = None, asset: str | None = None,
-                    timeout: int = 180, progress=None) -> dict:
-    """走国内镜像下载 exe 到「下载」文件夹，返回保存路径。"""
+                    timeout: int = 15, progress=None) -> dict:
+    """走国内镜像下载 exe 到「下载」文件夹，返回保存路径。
+    每个镜像读超时 15s + 总时长 120s 保护，慢镜像自动切下一个。"""
     ver = version or local_version()
     name = asset or asset_name(ver)
     url_path = f"{RELEASE_DL}{name}"
@@ -102,6 +102,7 @@ def download_update(version: str | None = None, asset: str | None = None,
     last_err = None
     for prefix in MIRRORS:
         url = prefix + url_path if prefix else url_path
+        started = time.time()
         try:
             req = urlrequest.Request(url, headers=UA)
             with urlrequest.urlopen(req, timeout=timeout) as resp, open(target, "wb") as f:
@@ -115,6 +116,9 @@ def download_update(version: str | None = None, asset: str | None = None,
                     got += len(chunk)
                     if progress:
                         progress(got, total)
+                    # 单镜像总耗时上限：超过 120s 还没下完就换镜像
+                    if time.time() - started > 120:
+                        raise TimeoutError("镜像过慢，切换下一个")
             if target.stat().st_size > 100000:  # 至少 100KB，防下载到错误页
                 return {"ok": True, "path": str(target), "size": target.stat().st_size,
                         "version": ver, "via": prefix or "direct"}
