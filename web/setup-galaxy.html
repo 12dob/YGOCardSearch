@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>加载银河眼卡组与展开画布</title>
+<style>
+  body{font:16px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;
+       max-width:720px;margin:80px auto;padding:0 24px;color:#222}
+  code{background:#f2f4f7;padding:2px 6px;border-radius:4px}
+</style>
+</head>
+<body>
+<h2>银河眼演示 · 一键加载</h2>
+<p id="msg">正在写入你当前浏览器的本地存储…</p>
+<script>
+(function () {
+  var deckId = 'galaxy_demo';
+  var main = {
+    '7477101':1,'10045474':3,'13332685':3,'14558127':2,'18176525':3,
+    '19899073':1,'20295753':1,'23153227':3,'23434538':1,'27204311':1,
+    '40543231':3,'42141493':3,'45171524':1,'49721684':1,'55397172':1,
+    '57995165':3,'77098449':1,'81560239':3,'82782870':1,'94220427':1,
+    '95492061':3,'97639441':1
+  };
+  var extra = {
+    '3685372':1,'20145685':1,'28331069':1,'32559361':1,'39030163':3,
+    '49678559':1,'63746411':1,'67630394':1,'68396121':1,'76290637':1,
+    '85747929':1,'92517928':1,'93854893':1
+  };
+  var deck = {
+    id: deckId, name: '银河眼(演示)',
+    main: main, extra: extra, side: {},
+    bench: {main:{}, extra:{}, side:{}},
+    updated: Date.now()
+  };
+  var canvas = {
+    nodes: [
+      {uid:1,cardId:97639441,name:'光子跳跃者',x:80,y:200},
+      {uid:2,cardId:77098449,name:'银河波动',x:330,y:120},
+      {uid:3,cardId:23153227,name:'七皇升格',x:330,y:300},
+      {uid:4,cardId:94220427,name:'升阶魔法-紧急型混沌之力',x:580,y:300},
+      {uid:5,cardId:39030163,name:'银河眼重铠光子龙',x:830,y:300},
+      {uid:6,cardId:68396121,name:'混沌No.107 超银河眼时空龙',x:1080,y:210},
+      {uid:7,cardId:85747929,name:'银河光子龙',x:830,y:80}
+    ],
+    edges: [
+      {uid:11,from:1,to:2,kws:['送去墓地','检索'],kw:'送去墓地'},
+      {uid:12,from:3,to:4,kws:['检索','升阶魔法'],kw:'检索'},
+      {uid:13,from:4,to:6,kws:['升阶','混沌No.'],kw:'升阶'},
+      {uid:14,from:5,to:6,kws:['重叠超量','8阶→9阶'],kw:'重叠超量'},
+      {uid:15,from:7,to:5,kws:['超量召唤','8阶'],kw:'超量召唤'},
+      {uid:16,from:2,to:6,kws:['每次超量500伤害'],kw:'每次超量500伤害'}
+    ],
+    seq: 20, zoom: 1,
+    note: '目标：T1 做出混沌No.107 清场 + 银河波动削血 FTK。请按 6 步验证：流程是否成立、伤害够不够、哪些卡可替代、废件变化。'
+  };
+
+  try {
+    var cfg = null;
+    try { cfg = JSON.parse(localStorage.getItem('ygo.decks.v1') || 'null'); } catch (e) {}
+    if (!cfg || !Array.isArray(cfg.decks)) cfg = {version:1, decks:[], activeId:null};
+    var i = -1;
+    for (var k = 0; k < cfg.decks.length; k++) { if (cfg.decks[k].id === deckId) { i = k; break; } }
+    if (i >= 0) cfg.decks[i] = deck; else cfg.decks.push(deck);
+    // 不改 activeId：用户可能正在编辑别的卡组，让他自己点开演示卡组
+    localStorage.setItem('ygo.decks.v1', JSON.stringify(cfg));
+    localStorage.setItem('ygo.deckflow.v1:' + deckId, JSON.stringify(canvas));
+    document.getElementById('msg').innerHTML =
+      '✅ 已写入「银河眼(演示)」卡组和 7 节点 / 6 连线展开画布，正在跳回主页…';
+    setTimeout(function () { location.href = location.origin + '/'; }, 900);
+  } catch (e) {
+    document.getElementById('msg').textContent = '写入失败：' + e;
+  }
+})();
+</script>
+</body>
+</html>

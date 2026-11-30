@@ -1,0 +1,44 @@
+# ===== 卡数据 / 卡图（版权属 KONAMI，需自备，不随仓库分发）=====
+data/cards.json
+data/cards.js
+data/cards.json.gz
+data/cardhash.json
+data/cardhash8.json
+data/manifest.json
+data/banlist.json
+data/banlist.js
+data/ai_sessions/
+data/ai.log
+data/ftk/
+data/_*.json
+data/*.log
+
+# ===== AI 配置（含本地模型地址/key，提交 template 即可）=====
+ai_config.json
+
+# ===== 个人画布/会话产物 =====
+画布-*.json
+deckpath.json
+B站推广文案.md
+
+# ===== Python =====
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+
+# ===== 备份 / 临时 / 系统 =====
+_backup/
+*.bak
+*.tmp
+*.swp
+.DS_Store
+*.log
+
+# ===== ygo-judge 内核与卡库（体积大 + AGPL，另行获取）=====
+judge/
+ocgcore/
+*.dylib
+*.bundle
+*.so

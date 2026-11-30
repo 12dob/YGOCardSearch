@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>游戏王 卡片检索器</title>
+<link rel="stylesheet" href="web/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🃏</text></svg>">
+</head>
+<body>
+
+<!-- 启动遮罩 -->
+<div id="boot">
+  <div class="spinner"></div>
+  <div class="msg">正在载入卡片索引…</div>
+</div>
+
+<!-- ==================== 顶栏 ==================== -->
+<header>
+  <button class="btn side-toggle" id="sideToggle" aria-label="筛选">☰</button>
+
+  <div class="brand">
+    <span class="mark">★</span>
+    <span>游戏王检索</span>
+    <span class="sub">YGOCardSearch</span>
+  </div>
+
+  <div class="search-wrap">
+    <div class="search-box">
+      <svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="none"
+           stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+        <circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path>
+      </svg>
+      <input id="q" type="search" autocomplete="off" spellcheck="false"
+             placeholder="搜索卡名或效果关键词，多个词用空格分隔…">
+      <button class="clear" aria-label="清空">✕</button>
+      <div class="smode">
+        <button data-mode="all" aria-pressed="true" title="所有词都命中">AND</button>
+        <button data-mode="any" aria-pressed="false" title="任一词命中">OR</button>
+      </div>
+      <div class="smode" style="margin-left:4px;border-left:1px solid var(--line);padding-left:6px">
+        <button data-field="both" aria-pressed="true">全部</button>
+        <button data-field="desc" aria-pressed="false">效果</button>
+        <button data-field="name" aria-pressed="false">卡名</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="hdr-right">
+    <button class="btn" id="themeBtn" title="自定义主题颜色">
+      <span>🎨</span><span>主题</span>
+    </button>
+    <button class="btn" id="ftkBtn" title="上传/选择一段对局视频，自动拆出里面出现的卡并整理成卡组">
+      <span>🎬</span><span>拆解</span>
+    </button>
+    <button class="btn" id="presetBtn" title="把当前搜索词 + 筛选条件保存为默认，下次打开自动套用">
+      <span>⚙</span><span>默认</span>
+    </button>
+    <button class="btn" id="favBtn" title="只看收藏">
+      <span>★</span><span>收藏</span><span class="n" id="favCount">0</span>
+    </button>
+  </div>
+</header>
+
+<!-- ==================== 主体 ==================== -->
+<main>
+  <aside>
+    <div class="side-scroll"><!-- 由 JS 填充 --></div>
+    <div class="resizer" id="resizer" title="拖动调整宽度 · 双击恢复默认"></div>
+  </aside>
+
+  <div class="scrim"></div>
+
+  <section class="results">
+    <div class="result-bar">
+      <div class="count"><b>0</b> 张</div>
+      <div class="active-chips"></div>
+      <button class="btn mini" id="combineBtn" title="维度之间的组合方式">AND</button>
+      <button class="btn mini" id="excludeBtn" title="把选中项变成排除">排除</button>
+      <select class="sortsel" id="sort">
+        <option value="id-asc">卡片 ID ↑</option>
+        <option value="id-desc">卡片 ID ↓</option>
+        <option value="name">卡名 A→Z</option>
+        <option value="atk-desc">攻击力 ↓</option>
+        <option value="atk-asc">攻击力 ↑</option>
+        <option value="def-desc">守备力 ↓</option>
+        <option value="lv-desc">等级 ↓</option>
+      </select>
+    </div>
+
+    <div class="viewport">
+      <div class="sizer"><div class="cards"></div></div>
+    </div>
+  </section>
+
+  <!-- 右侧卡组栏（可收缩） -->
+  <div class="deck-rail" id="deckRail">
+    <div class="rail-head">
+      <span class="rail-title">卡组</span>
+      <button class="rail-toggle" id="railToggle" title="收起 / 展开">⟩</button>
+    </div>
+    <div class="rail-list" id="railList"></div>
+    <button class="rail-new" id="railNew">＋ 新建卡组</button>
+  </div>
+</main>
+
+<!-- 详情弹窗 -->
+<div class="overlay" id="overlay">
+  <div class="modal" id="modal"></div>
+</div>
+
+<!-- 大图 -->
+<div id="lightbox"><img id="lbImg" alt=""></div>
+
+<!-- 卡组编辑器 -->
+<div class="overlay" id="deckOverlay">
+  <div class="deck-modal">
+    <div class="deck-body">
+      <div class="deck-zones" id="deckZones">
+        <div class="deck-col-wrap">
+          <div class="deck-col-head">
+            <select class="dk-select deck-col-name" id="dkDeckSelA" data-side="A"
+              title="切换这一列编辑的卡组"></select>
+            <div class="dc-btns">
+              <button class="dc-btn" data-side="A" data-act="rename" title="重命名这一套卡组">✏️ 改名</button>
+              <button class="dc-btn" data-side="A" data-act="save" title="保存并替换源 ydk 文件">💾 保存</button>
+              <button class="dc-btn" data-side="A" data-act="flow" title="打开展开流程图">🕸 展开</button>
+              <button class="dc-btn" data-side="A" data-act="import" title="导入 ydk 到这一列">⬇ 导入</button>
+              <button class="dc-btn" data-side="A" data-act="export" title="导出 ydk 下载">⬆ 导出</button>
+              <button class="dc-btn" data-side="A" data-act="savedir" title="存到卡组目录">📁 存目录</button>
+              <button class="dc-btn" data-side="A" data-act="copy" title="复制这一套卡组">⧉ 复制</button>
+              <button class="dc-btn" data-side="A" data-act="clear" title="清空这一套卡组">🧹 清空</button>
+              <button class="dc-btn danger" data-side="A" data-act="del" title="删除这套卡组">🗑 删除</button>
+            </div>
+          </div>
+          <div class="deck-col" id="deckColA" data-side="A"></div>
+        </div>
+        <div class="deck-col-wrap">
+          <div class="deck-col-head">
+            <select class="dk-select deck-col-name" id="dkDeckSelB" data-side="B"
+              title="切换这一列编辑的卡组"></select>
+            <div class="dc-btns">
+              <button class="dc-btn" data-side="B" data-act="rename" title="重命名这一套卡组">✏️ 改名</button>
+              <button class="dc-btn" data-side="B" data-act="save" title="保存并替换源 ydk 文件">💾 保存</button>
+              <button class="dc-btn" data-side="B" data-act="flow" title="打开展开流程图">🕸 展开</button>
+              <button class="dc-btn" data-side="B" data-act="import" title="导入 ydk 到这一列">⬇ 导入</button>
+              <button class="dc-btn" data-side="B" data-act="export" title="导出 ydk 下载">⬆ 导出</button>
+              <button class="dc-btn" data-side="B" data-act="savedir" title="存到卡组目录">📁 存目录</button>
+              <button class="dc-btn" data-side="B" data-act="copy" title="复制这一套卡组">⧉ 复制</button>
+              <button class="dc-btn" data-side="B" data-act="clear" title="清空这一套卡组">🧹 清空</button>
+              <button class="dc-btn danger" data-side="B" data-act="del" title="删除这套卡组">🗑 删除</button>
+            </div>
+          </div>
+          <div class="deck-col" id="deckColB" data-side="B"></div>
+        </div>
+      </div>
+      <div class="deck-pool">
+        <div class="pool-head">
+          <input id="poolQ" placeholder="搜卡加入卡组（支持同义词，如"加入手牌"）" autocomplete="off">
+          <button class="btn" id="poolFilterBtn" title="设置筛选条件（与主页一致的维度）">⚙ 筛选<span class="pf-badge" id="poolFilterBadge" style="display:none">0</span></button>
+          <button class="btn" id="dkClose" title="关闭卡组编辑器">✕ 关闭</button>
+        </div>
+        <div class="pool-filter" id="poolFilterPanel" hidden></div>
+        <div class="pool-list" id="poolList"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 卡组展开流程图画布 -->
+<div class="overlay" id="deckFlowOverlay">
+  <div class="deckflow-modal">
+    <div class="deckflow-head">
+      <h3>🕸 卡组展开流程图 <span id="dfDeckName"></span></h3>
+      <span class="deckflow-tip">左侧拖卡到画布 · 点节点A→节点B连线 · 点连线标签换关键词</span>
+      <div class="df-profiles">
+        <select id="dfProfileSel" title="切换已保存的流程配置"></select>
+        <button class="btn mini" id="dfProfileSave" title="把当前画布存为一个命名配置">💾 存为</button>
+        <button class="btn mini" id="dfProfileRename" title="重命名当前配置">✏️</button>
+        <button class="btn mini" id="dfProfileDel" title="删除当前配置">🗑</button>
+      </div>
+      <button class="btn mini df-ai-btn" id="dfAiBtn" title="把画布流程交给大模型分析优化">🤖 大模型分析</button>
+      <button class="btn mini" id="dfAiCfg" title="配置大模型接口">⚙</button>
+      <button class="btn mini df-undo-btn" id="dfUndo" title="撤回上次连线操作（快捷键 ESC）">↩ 撤回</button>
+      <button class="btn mini" id="dfClear">清空画布</button>
+      <button class="btn mini" id="dfExport" title="把当前画布导出成 JSON 文件（可备份/分享给别的浏览器）">⬆ 导出画布</button>
+      <button class="btn mini" id="dfImport" title="从 JSON 文件或粘贴内容载入画布">⬇ 导入画布</button>
+      <button class="btn" id="dfClose">✕</button>
+    </div>
+    <div class="deckflow-body">
+      <div class="deckflow-side" id="dfSide"></div>
+      <div class="deckflow-stage" id="dfStage">
+        <svg id="dfLines"></svg>
+        <div class="df-guide df-guide-v" id="dfGuideV" style="display:none"></div>
+        <div class="df-guide df-guide-h" id="dfGuideH" style="display:none"></div>
+        <div id="dfNodes"></div>
+        <div class="df-kw-pop" id="dfKwPop" hidden></div>
+      </div>
+      <aside class="df-ai-panel" id="dfAiPanel" hidden>
+        <div class="df-ai-head">
+          <b>🤖 FTK 流程分析</b>
+          <button class="df-ai-close" id="dfAiList" title="分析存档（会话）">📚</button>
+          <button class="df-ai-close" id="dfAiRe" title="重新分析">🔄</button>
+          <button class="df-ai-close" id="dfAiCopy" title="复制结果">📋</button>
+          <button class="df-ai-close" id="dfAiClose" title="关闭">✕</button>
+        </div>
+        <div class="df-ai-body" id="dfAiBody"></div>
+      </aside>
+      <div class="df-note" id="dfNote">
+        <div class="df-note-head" id="dfNoteHead" title="拖动可移动">
+          <span>📝 备注</span>
+          <button class="df-note-add" id="dfNoteCopy" title="新增一个备注框">＋备注</button>
+          <button class="df-note-del" title="删除这个备注框">✕</button>
+          <button class="df-note-toggle" id="dfNoteToggle" title="收起 / 展开">—</button>
+        </div>
+        <textarea id="dfNoteText" placeholder="写下这套 FTK 的思路、起手要求、关键 combo、注意事项…"></textarea>
+        <div class="df-note-resize" id="dfNoteResize" title="拖动调整大小"></div>
+      </div>
+      <div class="df-io" id="dfIoBox" hidden>
+        <div class="df-io-head"><b>⬇ 导入画布</b><button id="dfIoClose" title="关闭">✕</button></div>
+        <textarea id="dfIoText" spellcheck="false" placeholder="把导出的画布 JSON 粘贴到这里，或点下面「选择文件…」"></textarea>
+        <div class="df-io-foot">
+          <input type="file" id="dfIoFile" accept=".json,application/json" hidden>
+          <button class="btn mini" id="dfIoPick">选择文件…</button>
+          <span class="df-io-msg" id="dfIoMsg"></span>
+          <button class="btn mini" id="dfIoApply">载入画布</button>
+        </div>
+      </div>
+    </div>
+    <div class="deckflow-foot" id="dfFoot"></div>
+  </div>
+</div>
+
+<!-- ydk 导入 -->
+<div class="overlay" id="importOverlay">
+  <div class="import-modal">
+    <div class="import-head">
+      <h3>导入 YDK</h3>
+      <button class="btn" id="impClose">✕</button>
+    </div>
+    <div class="import-path">
+      <span>卡组目录：</span>
+      <input id="impDir" spellcheck="false" placeholder="/Users/.../ygopro2/deck">
+      <button class="btn" id="impDirSave">应用</button>
+    </div>
+    <div class="import-status" id="impStatus"></div>
+    <div class="import-mode">
+      <label><input type="radio" name="impMode" value="new" checked> 每次导入新建卡组</label>
+      <label><input type="radio" name="impMode" value="append"> 追加到当前卡组</label>
+      <label><input type="radio" name="impMode" value="replace"> 覆盖当前卡组</label>
+    </div>
+    <div class="import-tabs">
+      <button class="btn on" data-itab="files">目录里的文件</button>
+      <button class="btn" data-itab="paste">粘贴文本</button>
+      <button class="btn" data-itab="local">选本地文件</button>
+    </div>
+    <div class="import-body" id="impFiles"></div>
+    <div class="import-body" id="impPaste" style="display:none">
+      <textarea id="impText" placeholder="把 .ydk 内容粘贴到这里…"></textarea>
+      <button class="btn" id="impPasteGo">导入</button>
+    </div>
+    <div class="import-body" id="impLocal" style="display:none">
+      <input type="file" id="impFile" accept=".ydk">
+      <p style="color:var(--txt-3);font-size:12px">选择一个本地 .ydk 文件</p>
+    </div>
+  </div>
+</div>
+
+<!-- 卡组切换 -->
+<div class="overlay" id="switchOverlay">
+  <div class="switch-modal">
+    <div class="import-head"><h3>切换卡组</h3><button class="btn" id="swClose">✕</button></div>
+    <div class="switch-list" id="switchList"></div>
+  </div>
+</div>
+
+<!-- 卡池卡片右键菜单 -->
+<div id="poolCtx" class="deck-ctx" style="display:none">
+  <button data-pc="add">＋ 加入卡组</button>
+  <button data-pc="flow">🕸 加入展开图并连线</button>
+  <button data-pc="open">🔍 查看效果</button>
+</div>
+
+<!-- 展开图节点右键菜单 -->
+<div id="dfCtx" class="deck-ctx" style="display:none">
+  <button data-dfc="effect">👁 显示效果</button>
+  <button data-dfc="link">↗ 连到上一张</button>
+  <button data-dfc="copy">＋ 复制一张</button>
+  <button data-dfc="del">✕ 删除</button>
+</div>
+
+<!-- 卡组卡片右键菜单 -->
+<div id="deckCtx" class="deck-ctx" style="display:none">
+  <button data-cx="add">＋ 增加一张</button>
+  <button data-cx="del">− 删除一张</button>
+  <button data-cx="all">✕ 移除全部</button>
+  <button data-cx="open">🔍 查看卡片</button>
+</div>
+
+<!-- 吐司 -->
+<div id="toasts"></div>
+
+<!-- FTK 视频拆解 -->
+<div id="ftkOverlay" class="overlay">
+  <div class="ftk-modal">
+    <div class="ftk-head">
+      <h3>🎬 FTK 视频拆解</h3>
+      <span class="ftk-sub">抽帧 → 语句匹配卡名 → 图片相似度兜底 → 整理卡组</span>
+      <button class="btn" id="ftkClose">✕</button>
+    </div>
+
+    <div class="ftk-setup" id="ftkSetup">
+      <div class="ftk-row">
+        <label>视频路径</label>
+        <input class="serch" id="ftkPath" placeholder="粘贴视频完整路径，或把视频放到 ftk/ 目录后从右边选">
+        <button class="btn" id="ftkPick">选择文件</button>
+        <input type="file" id="ftkFile" accept="video/*" style="display:none">
+      </div>
+      <div class="ftk-row">
+        <label>抽帧频率</label>
+        <select class="sortsel" id="ftkFps">
+          <option value="4">4 帧/秒（推荐，拾卡最多）</option>
+          <option value="2">2 帧/秒</option>
+          <option value="1">1 帧/秒</option>
+          <option value="0.5">0.5 帧/秒（最快，可能漏卡）</option>
+        </select>
+        <label class="switch-row" style="margin-left:8px">
+          <input type="checkbox" id="ftkNoImg"> 关掉图片相似度兜底（更快）
+        </label>
+        <button class="btn on" id="ftkStart" style="margin-left:auto">开始拆解</button>
+      </div>
+    <div class="ftk-row" id="ftkVideoRow" style="display:none">
+      <label>ftk/ 目录</label>
+      <div class="ftk-videos" id="ftkVideos"></div>
+    </div>
+    <div class="ftk-replay">
+      <div class="rp-head"><b>📀 YGOPro 回放解析</b><span>读 .yrp / .yrp3d，生成全链路展开图</span></div>
+      <div class="rp-body">
+        <div class="ftk-row">
+          <input class="serch" id="rpPath" placeholder="粘贴回放文件完整路径，如 /Users/.../lastReplay.yrp">
+          <button class="btn" id="rpParse">解析</button>
+        </div>
+        <div class="rp-summary" id="rpSummary"></div>
+      </div>
+    </div>
+
+    <div class="ftk-replay ftk-ydk">
+      <div class="rp-head"><b>🃏 卡组流程搭建</b><span>读 .ydk 卡组 → 点卡片排顺序 → 生成全链路图</span></div>
+      <div class="rp-body">
+        <div class="ftk-row">
+          <input class="serch" id="ydkPath" placeholder="粘贴 .ydk 卡组完整路径">
+          <button class="btn" id="ydkParse">读取卡组</button>
+          <button class="btn" id="ydkOpen" disabled>查看流程 →</button>
+        </div>
+        <div class="rp-summary" id="ydkSummary"></div>
+        <div class="ydk-pool" id="ydkPool"></div>
+      </div>
+    </div>
+    <div class="ftk-progress" id="ftkProg" style="display:none">
+        <div class="ftk-bar"><i id="ftkBar"></i></div>
+        <div class="ftk-plog" id="ftkLog"></div>
+      </div>
+    </div>
+
+    <div class="ftk-result" id="ftkResult" style="display:none"></div>
+  </div>
+</div>
+
+<!-- FTK 展开解析画布 -->
+<div id="ftkCanvasOverlay" class="overlay">
+  <div class="modal-wrap">
+    <button class="modal-close" id="ftkCanvasClose">✕</button>
+    <div class="canvas-viewport" id="ftkCanvasView">
+      <div class="compare-canvas" id="ftkCanvas"></div>
+    </div>
+    <div class="canvas-hint">滚轮缩放 · 拖动平移 · 双击空白重置 · 三击空白关闭 · 横向 = 出牌顺序</div>
+  </div>
+</div>
+
+<!-- 卡组流程画布 -->
+<div id="ydkCanvasOverlay" class="overlay">
+  <div class="modal-wrap">
+    <button class="modal-close" id="ydkCanvasClose">✕</button>
+    <div class="canvas-viewport" id="ydkCanvasView">
+      <div class="compare-canvas" id="ydkCanvas"></div>
+    </div>
+    <div class="canvas-hint">滚轮缩放 · 拖动平移 · 双击空白重置 · 三击空白关闭</div>
+  </div>
+</div>
+
+<!-- 回放全链路画布 -->
+<div id="rpCanvasOverlay" class="overlay">
+  <div class="modal-wrap">
+    <button class="modal-close" id="rpCanvasClose">✕</button>
+    <div class="canvas-viewport" id="rpCanvasView">
+      <div class="compare-canvas" id="rpCanvas"></div>
+    </div>
+    <div class="canvas-hint">滚轮缩放 · 拖动平移 · 双击空白重置 · 三击空白关闭</div>
+  </div>
+</div>
+
+<!-- 主题色自定义弹层 -->
+<div id="themePop" class="theme-pop" hidden>
+  <div class="theme-pop-head"><b>🎨 主题颜色</b><button id="themePopClose" title="关闭">✕</button></div>
+  <div class="theme-wheel" id="themeWheel" title="点外圈彩色圆盘选色">
+    <div class="theme-wheel-inner" id="themeTaiji" title="点白鱼=白色主题 · 点黑鱼=黑色主题">
+      <svg viewBox="0 0 100 100" width="100%" height="100%">
+        <circle data-theme-preset="black" cx="50" cy="50" r="50" fill="#14161a"/>
+        <path data-theme-preset="white" d="M50 0 A50 50 0 0 0 50 100 A25 25 0 0 0 50 50 A25 25 0 0 1 50 0 Z" fill="#f4f1e8"/>
+      </svg>
+    </div>
+    <div class="theme-wheel-dot" id="themeWheelDot"></div>
+  </div>
+  <div class="theme-preview"><span>当前</span><i id="themePreview"></i><code id="themeHex">#c9a85d</code><button class="theme-fav" id="themeFav" title="收藏当前颜色到下方色板">⭐收藏</button></div>
+  <div class="theme-swatches" id="themeSwatches">
+    <button data-color="#c9a85d" title="经典金" style="background:#c9a85d"></button>
+    <button data-color="#5b9dff" title="深海蓝" style="background:#5b9dff"></button>
+    <button data-color="#2fd6bb" title="青绿" style="background:#2fd6bb"></button>
+    <button data-color="#b06bff" title="紫罗兰" style="background:#b06bff"></button>
+    <button data-color="#ff6b8a" title="玫红" style="background:#ff6b8a"></button>
+    <button data-color="#ff9f43" title="琥珀橙" style="background:#ff9f43"></button>
+  </div>
+  <button class="btn mini" id="themeReset" style="width:100%;margin-top:6px">↺ 恢复默认金色</button>
+</div>
+
+<script src="web/app.js"></script>
+<script src="web/ftk.js"></script>
+</body>
+</html>

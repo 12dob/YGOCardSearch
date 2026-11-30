@@ -1,0 +1,16 @@
+{
+  "_说明": "复制为 ai_config.json 后按你的 OpenAI 兼容端点填写。api_key 仅存服务端，不发送到浏览器。",
+  "base_url": "http://127.0.0.1:3425/v1",
+  "model": "你的模型ID",
+  "api_key": "你的APIKey",
+  "max_rounds": 8,
+  "timeout": 120,
+  "team": true,
+  "fallbacks": [
+    { "name": "备选模型1", "base_url": "http://127.0.0.1:3425/v1", "model": "模型ID", "api_key": "你的APIKey" },
+    { "name": "备选模型2", "base_url": "http://127.0.0.1:3425/v1", "model": "模型ID", "api_key": "你的APIKey" }
+  ],
+  "agent_wait": 600,
+  "budget_sec": 0,
+  "max_tools": 30
+}
