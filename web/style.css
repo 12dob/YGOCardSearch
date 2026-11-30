@@ -1884,3 +1884,29 @@ body.negate #excludeBtn { color: #ff9189; border-color: color-mix(in srgb, var(-
 .setup-guide ol { margin: 6px 0 0; padding-left: 18px; }
 .setup-guide li { margin: 3px 0; }
 .setup-guide code { color: var(--gold-2); font-size: 11px; }
+/* 配置引导里的开源/收藏提醒 */
+.setup-footer { margin-top: 18px; padding: 14px 16px; border-radius: 10px; text-align: center;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--gold) 12%, transparent), color-mix(in srgb, var(--gold) 4%, transparent));
+  border: 1px solid color-mix(in srgb, var(--gold) 32%, transparent); }
+.setup-oss-line { font-size: 12px; line-height: 1.7; color: var(--txt-2); }
+.setup-oss-line b { color: var(--gold-2); }
+.setup-oss-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 10px 0 6px; }
+.setup-oss-actions .btn { min-height: 32px; padding: 0 14px; font-size: 12px; text-decoration: none; display: inline-flex; align-items: center; }
+.setup-oss-url { font-size: 10px; color: var(--txt-3); word-break: break-all; }
+/* 主页新版本更新按钮 */
+.btn-update { border-color: var(--gold-2) !important; color: var(--gold-2) !important;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--gold) 30%, transparent), color-mix(in srgb, var(--gold) 12%, transparent)) !important;
+  animation: updPulse 1.8s ease-in-out infinite; }
+.btn-update[hidden] { display: none !important; }
+@keyframes updPulse { 0%,100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--gold) 45%, transparent); }
+  50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--gold) 0%, transparent); } }
+/* 更新进度浮层 */
+.upd-pop { position: fixed; right: 18px; bottom: 18px; z-index: 3000; width: 340px; max-width: calc(100vw - 36px);
+  padding: 14px 16px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--gold) 40%, transparent);
+  background: var(--panel); box-shadow: 0 12px 40px rgba(0,0,0,.5); font-size: 12px; line-height: 1.6; }
+.upd-pop[hidden] { display: none !important; }
+.upd-pop b { color: var(--gold-2); }
+.upd-bar { height: 6px; border-radius: 4px; background: var(--panel-3); margin: 8px 0 6px; overflow: hidden; }
+.upd-bar > i { display: block; height: 100%; width: 0; border-radius: 4px;
+  background: linear-gradient(90deg, var(--gold), var(--gold-2)); transition: width .2s; }
+.upd-path { font-size: 10px; color: var(--txt-3); word-break: break-all; }

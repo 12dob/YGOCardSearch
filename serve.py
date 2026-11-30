@@ -34,7 +34,7 @@ from urllib.parse import unquote, urlparse
 from urllib import request as urlrequest
 from urllib.error import HTTPError, URLError
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(os.environ.get("YGO_HOME") or Path(__file__).resolve().parent).expanduser()
 DEFAULT_ROOT = Path.home() / "Library/Application Support/MyCardLibrary/ygopro2"
 DEFAULT_PICS = DEFAULT_ROOT / "picture/card"
 DEFAULT_DECK = DEFAULT_ROOT / "deck"
@@ -2107,8 +2107,12 @@ class Handler(BaseHTTPRequestHandler):
     def api_rebuild(self):
         """POST /api/rebuild → 跑固定的 build_data.py（不接受外部参数，避免命令注入）"""
         try:
-            cp = subprocess.run([sys.executable, str(HERE / "build_data.py")],
-                                capture_output=True, text=True, timeout=600, cwd=str(HERE))
+            # 打包成 exe 后 sys.executable 指向 exe 自身，用 --rebuild 让启动器分流到 build_data
+            if getattr(sys, "frozen", False):
+                cmd = [sys.executable, "--rebuild"]
+            else:
+                cmd = [sys.executable, str(HERE / "build_data.py")]
+            cp = subprocess.run(cmd, capture_output=True, text=True, timeout=600, cwd=str(HERE))
             if cp.returncode == 0:
                 return self._json(200, {"ok": True, "out": cp.stdout[-2000:]})
             return self._json(200, {"ok": False, "msg": (cp.stderr or cp.stdout)[-1000:]})
@@ -2116,6 +2120,34 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {"ok": False, "msg": "重建超时（>600s）"})
         except Exception as e:
             return self._json(200, {"ok": False, "msg": str(e)})
+
+    # ------------------------------------------------------ 版本 / 自动更新 API
+    def api_version(self):
+        import updater as upd
+        return self._json(200, {"ok": True, "version": upd.local_version(),
+                                "asset": upd.asset_name()})
+
+    def api_update_check(self):
+        import updater as upd
+        return self._json(200, upd.check_update())
+
+    def api_update_download(self):
+        import updater as upd
+        body = {}
+        try:
+            if int(self.headers.get("Content-Length", "0") or 0) > 0:
+                body = json.loads(self._read_body().decode("utf-8"))
+        except Exception:
+            pass
+        tid = upd.start_download(body.get("version"), body.get("asset"))
+        return self._json(200, {"ok": True, "taskId": tid})
+
+    def api_update_status(self):
+        import updater as upd
+        from urllib.parse import parse_qs
+        qs = parse_qs(urlparse(self.path).query)
+        tid = (qs.get("id") or [""])[0]
+        return self._json(200, upd.task_status(tid))
 
     # ------------------------------------------------------ 大模型分析 API
     def api_ai_config(self):
@@ -2558,6 +2590,14 @@ class Handler(BaseHTTPRequestHandler):
             return self.api_config()
         if path == "/api/rebuild" and self.command == "POST":
             return self.api_rebuild()
+        if path == "/api/version":
+            return self.api_version()
+        if path == "/api/update/check":
+            return self.api_update_check()
+        if path == "/api/update/download" and self.command == "POST":
+            return self.api_update_download()
+        if path == "/api/update/status":
+            return self.api_update_status()
         if path == "/api/save":
             return self.api_save(path)
         if path.startswith("/api/deck/"):

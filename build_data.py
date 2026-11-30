@@ -25,6 +25,7 @@ import re
 import sqlite3
 import sys
 import time
+import os
 from pathlib import Path
 
 # ------------------------------------------------------------------ 常量
@@ -428,7 +429,7 @@ if __name__ == "__main__":
     _pics = Path(_d["pics"]).expanduser() if _d.get("pics") and Path(_d["pics"]).expanduser().is_dir() else DEFAULT_PICS
     ap.add_argument("--cdb", type=Path, default=_cdb)
     ap.add_argument("--pics", type=Path, default=_pics)
-    ap.add_argument("--out", type=Path, default=Path(__file__).parent / "data")
+    ap.add_argument("--out", type=Path, default=Path(os.environ.get("YGO_HOME") or Path(__file__).parent) / "data")
     ap.add_argument("--gzip", action="store_true", help="同时产出 cards.json.gz")
     a = ap.parse_args()
     build(a.cdb, a.pics, a.out, a.gzip)

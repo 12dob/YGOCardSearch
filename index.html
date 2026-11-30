@@ -47,6 +47,9 @@
   </div>
 
   <div class="hdr-right">
+    <button class="btn btn-update" id="updateBtn" title="检测到新版本，点击从国内镜像下载最新版" hidden>
+      <span>⬆</span><span>有新版本</span>
+    </button>
     <button class="btn" id="setupBtn" title="首次使用配置引导：设置卡库/卡图路径、大模型接口、卡组文件夹">
       <span>⚙</span><span>配置</span>
     </button>
@@ -451,6 +454,16 @@
       <div class="setup-status" id="suDeckStatus"></div>
       <div class="setup-actions"><button class="btn" id="suDeckSave">保存卡组目录</button></div>
     </section>
+
+    <div class="setup-footer">
+      <div class="setup-oss-line">💛 本项目完全开源免费。如果它帮你省了查卡 / 拆 combo 的时间，</div>
+      <div class="setup-oss-line">去 GitHub <b>点个 ⭐ 收藏（Star）</b>，让更多人用上、一起完善它 —— 让游戏王上手越来越容易。</div>
+      <div class="setup-oss-actions">
+        <a class="btn" id="suRepoLink" href="https://github.com/12dob/YGOCardSearch" target="_blank" rel="noopener">⭐ 打开项目主页</a>
+        <button class="btn" id="suCopyLink">📋 复制链接</button>
+      </div>
+      <div class="setup-oss-url">https://github.com/12dob/YGOCardSearch</div>
+    </div>
   </div>
 </div>
 
@@ -476,6 +489,13 @@
     <button data-color="#ff9f43" title="琥珀橙" style="background:#ff9f43"></button>
   </div>
   <button class="btn mini" id="themeReset" style="width:100%;margin-top:6px">↺ 恢复默认金色</button>
+</div>
+
+<!-- 更新下载进度浮层 -->
+<div id="updPop" class="upd-pop" hidden>
+  <div id="updMsg">⬇ 正在从国内镜像下载最新版…</div>
+  <div class="upd-bar"><i id="updBar"></i></div>
+  <div class="upd-path" id="updPath"></div>
 </div>
 
 <script src="web/app.js"></script>

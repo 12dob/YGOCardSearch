@@ -310,16 +310,102 @@ function bindSetup() {
     });
     setupStatus('#suDeckStatus', (r && r.ok) ? ('✓ 卡组目录已设为 ' + r.deck) : ((r && r.msg) || '保存失败'), !!(r && r.ok));
   });
+  // 复制开源地址（exe/本地无 navigator.clipboard 时用 execCommand 兜底）
+  $('#suCopyLink')?.addEventListener('click', async () => {
+    const url = 'https://github.com/12dob/YGOCardSearch';
+    try {
+      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(url);
+      else {
+        const ta = document.createElement('textarea');
+        ta.value = url; document.body.appendChild(ta); ta.select();
+        document.execCommand('copy'); ta.remove();
+      }
+      toast('⭐', '项目地址已复制，贴给朋友或去 GitHub 点个收藏吧');
+    } catch (e) { toast('!', '复制失败，请手动复制下方地址'); }
+  });
 }
 
 
 /* ============================================================
    启动
    ============================================================ */
+/* ---------------- 主页自动更新（检测 GitHub 大版本 → ghproxy 下载到下载文件夹） ---------------- */
+let _updInfo = null;
+function _updPop(show, html) {
+  const p = $('#updPop'); if (!p) return;
+  p.hidden = !show;
+  if (html != null) $('#updMsg').innerHTML = html;
+}
+async function _updCheck() {
+  const btn = $('#updateBtn');
+  try {
+    const r = await apiJSON('api/update/check');
+    if (!r || !r.ok) return;           // 无网络/无 Release 时静默，不打扰
+    _updInfo = r;
+    if (r.major) {
+      btn.hidden = false;
+      btn.querySelector('span:last-child').textContent = 'v' + r.remote + ' 可用';
+      btn.title = `发现新大版本 v${r.remote}（当前 v${r.local}），点击从国内镜像下载。\n${r.notes || ''}`;
+    }
+  } catch (e) { /* 离线时静默 */ }
+}
+async function _updDownload() {
+  const btn = $('#updateBtn');
+  if (btn) btn.disabled = true;
+  _updPop(true, '⬇ 正在从国内镜像下载最新版 <b>' + (_updInfo?.remote || '') + '</b> …');
+  $('#updBar').style.width = '0%';
+  $('#updPath').textContent = '';
+  try {
+    const r = await apiJSON('api/update/download', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ version: _updInfo?.remote, asset: _updInfo?.asset })
+    });
+    if (!r || !r.ok) throw new Error(r?.error || '下载任务启动失败');
+    const tid = r.taskId;
+    // 轮询进度
+    const timer = setInterval(async () => {
+      try {
+        const s = await apiJSON('api/update/status?id=' + encodeURIComponent(tid));
+        if (!s || !s.ok) return;
+        const pct = s.total ? Math.min(100, Math.round(s.got * 100 / s.total)) : 0;
+        $('#updBar').style.width = pct + '%';
+        $('#updMsg').innerHTML = `⬇ 下载中 <b>${pct}%</b> （${(s.got / 1048576).toFixed(1)} MB）`;
+        if (s.status === 'done') {
+          clearInterval(timer);
+          const path = s.result?.path || '';
+          $('#updBar').style.width = '100%';
+          $('#updPath').textContent = path;
+          _updPop(true, '✅ <b>已下载完成！</b> 请打开「下载」文件夹，双击运行最新版 exe 即可使用。');
+          try { if (window.Notification && Notification.permission === 'granted')
+            new Notification('YGOCardSearch 已更新', { body: '最新版已下载到下载文件夹，去运行它吧' }); } catch (e) {}
+          toast('✅', '已更新下载完成，去「下载」文件夹运行最新版');
+          if (btn) { btn.hidden = true; btn.disabled = false; }
+        } else if (s.status === 'error') {
+          clearInterval(timer);
+          _updPop(true, '❌ 下载失败：' + esc(s.result?.error || '未知错误') + '<br>可稍后重试或直接去 GitHub Releases 手动下载。');
+          if (btn) btn.disabled = false;
+        }
+      } catch (e) { /* 轮询单次失败，继续 */ }
+    }, 1200);
+  } catch (e) {
+    _updPop(true, '❌ ' + esc(e.message));
+    if (btn) btn.disabled = false;
+  }
+}
+function bindUpdate() {
+  if (MODE !== 'http') return;
+  $('#updateBtn')?.addEventListener('click', _updDownload);
+  // 首次检查 + 每 10 分钟复查（不阻塞启动）
+  setTimeout(_updCheck, 1200);
+  setInterval(_updCheck, 600000);
+  try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (e) {}
+}
+
 async function boot() {
   MODE = location.protocol === 'file:' ? 'file' : 'http';
   bindTheme();
   bindSetup();
+  bindUpdate();
   loadFav();
   try {
     const data = await loadData();
