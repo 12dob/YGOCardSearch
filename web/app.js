@@ -412,6 +412,20 @@ async function boot() {
     META = data.meta;
     ROWS = data.rows;
   } catch (e) {
+    // 首次启动无索引是正常态：弹配置引导，让用户填卡库路径并重建索引。
+    // 只有配置已就绪却仍读不到数据，才显示命令提示（源码运行场景）。
+    let ready = true;
+    if (MODE === 'http') {
+      try { const cfg = await apiJSON('api/config'); ready = cfg && cfg.ready !== false; } catch (_) {}
+    }
+    if (!ready) {
+      $('#boot').innerHTML = `<div class="big" style="font-size:38px">⚙️</div>
+        <div class="msg">欢迎使用！请先配置卡库路径并重建索引。</div>
+        <div class="msg" style="margin-top:8px"><button class="btn" id="bootSetupBtn" style="margin:auto">打开配置引导</button></div>`;
+      $('#bootSetupBtn')?.addEventListener('click', () => openSetup());
+      setTimeout(() => openSetup(), 300);
+      return;
+    }
     $('#boot').innerHTML = `<div class="big" style="font-size:38px">⚠️</div>
       <div class="msg">数据加载失败：${esc(e.message)}</div>
       <div class="msg">请先运行 <code>python3 build_data.py</code></div>`;
