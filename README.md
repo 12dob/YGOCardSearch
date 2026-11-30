@@ -48,8 +48,7 @@
 <td align="center"><b>② 首次配置引导（路径 / 大模型 / 卡组目录）</b><br><img src="docs/screenshot-setup.jpg" alt="配置引导" width="680"></td>
 </tr>
 <tr>
-<td align="center"><b>③ 卡组展开流程图（分支染色 / 多标签连线 / 备注）</b><br><img src="docs/screenshot-canvas.jpg" alt="展开图画布" width="680"></td>
-<td align="center"><b>④ AI FTK 分析（废件核算 / 修正建议 / 追问）</b><br><img src="docs/screenshot-ai.jpg" alt="AI 分析" width="680"></td>
+<td align="center" colspan="2"><b>③ 银河眼演示卡组展开图（分叉染色 / 多标签连线 / 备注）</b><br><img src="docs/screenshot-galaxy.jpg" alt="银河眼卡组展开图" width="1000"></td>
 </tr>
 </table>
 
