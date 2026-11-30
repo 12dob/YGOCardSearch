@@ -2068,7 +2068,10 @@ class Handler(BaseHTTPRequestHandler):
             if "deck" in body:
                 nd = Path(str(body.get("deck", ""))).expanduser()
                 if not nd.is_dir():
-                    return self._json(200, {"ok": False, "msg": "卡组目录不存在", "deck": str(nd)})
+                    # 卡组目录不存在就建出来（.ydk 稍后存这里），不整单拒绝
+                    try: nd.mkdir(parents=True, exist_ok=True)
+                    except Exception as e:
+                        return self._json(200, {"ok": False, "msg": "卡组目录不可创建", "deck": str(nd)})
                 CONFIG["deck"] = nd
                 saved["deck"] = str(nd)
             if "pics" in body:

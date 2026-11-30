@@ -285,14 +285,16 @@ function bindSetup() {
     const sep = root.includes('\\') ? '\\' : '/';
     const cdb = root + sep + 'cdb' + sep + 'cards.cdb';
     const pics = root + sep + 'picture' + sep + 'card';
+    const deck = root + sep + 'deck';
     if ($('#suCdb')) $('#suCdb').value = cdb;
     if ($('#suPics')) $('#suPics').value = pics;
+    if ($('#suDeck')) $('#suDeck').value = deck;
     const r = await apiJSON('api/config', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ cdb, pics })
+      body: JSON.stringify({ cdb, pics, deck })
     });
     if (!r || !r.ok) { setupStatus('#suRootStatus', '路径未生效：' + ((r && r.msg) || '请确认填写的是 ygopro2 根目录'), false); return; }
-    setupStatus('#suRootStatus', '✓ 路径已保存，正在重建索引，请稍候…', true);
+    setupStatus('#suRootStatus', '✓ 卡库/卡图/卡组路径已保存，正在重建索引，请稍候…', true);
     const rb = await apiJSON('api/rebuild', { method: 'POST' });
     if (rb && rb.ok) setupStatus('#suRootStatus', '✓ 配置完成，索引已重建。刷新页面即可使用。', true);
     else setupStatus('#suRootStatus', '路径已保存，但索引重建失败：' + ((rb && rb.msg) || ''), false);
