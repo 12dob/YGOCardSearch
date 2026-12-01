@@ -1536,14 +1536,15 @@ def ai_team_orchestrate(cfg: dict, messages: list, prog, max_rounds: int) -> dic
     只有一个模型时自动退化为单 agent。
     """
     pool = ai_model_pool(cfg)
-    want_team = cfg.get('team', True) and len(pool) >= 2
+    # 单模型也允许多子代理并发：模型支持并行请求时，两个 agent 走同一渠道即可。
+    want_team = bool(cfg.get('team', True)) and bool(pool)
     if not want_team:
         r = ai_tool_loop(cfg, messages, prog, max_rounds)
         r['team'] = [{'agent': 'A', 'models': r.get('models') or [], 'ok': r.get('ok')}]
         r['canvases'] = [r['canvas']] if r.get('canvas') else []
         return r
 
-    n = min(2, len(pool))
+    n = 2                               # 两个并发 agent；单模型时 rotate 都落回同一模型
     results = [None] * n
     states = [{} for _ in range(n)]      # 外部观察窗口：agent 被放弃时也能看到它查过什么
     counters = [0] * n          # 两个 agent 的查卡次数要相加，不能互相覆盖
