@@ -48,7 +48,8 @@
 <td align="center"><b>② 首次配置引导（路径 / 大模型 / 卡组目录）</b><br><img src="docs/screenshot-setup.jpg" alt="配置引导" width="680"></td>
 </tr>
 <tr>
-<td align="center" colspan="2"><b>③ 银河眼演示卡组展开图（分叉染色 / 多标签连线 / 备注）</b><br><img src="docs/screenshot-galaxy.jpg" alt="银河眼卡组展开图" width="1000"></td>
+<td align="center"><b>③ 银河眼卡组展开图（分叉染色 / 多标签连线 / 备注）</b><br><img src="docs/screenshot-galaxy-canvas.jpg" alt="银河眼卡组展开图" width="680"></td>
+<td align="center"><b>④ 双卡组编辑器（Ⓐ/Ⓑ 对照 / 替补卡区）</b><br><img src="docs/screenshot-dualdeck.jpg" alt="双卡组编辑器" width="680"></td>
 </tr>
 </table>
 
