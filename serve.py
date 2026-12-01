@@ -944,6 +944,7 @@ def ai_model_pool(cfg: dict, rotate: int = 0) -> list:
         pool.append({'name': cfg.get('model') or '主模型',
                      'base_url': cfg['base_url'],
                      'model': cfg.get('model') or '',
+                     'api': cfg.get('api') or '',
                      'api_key': cfg.get('api_key') or ''})
     for f in (cfg.get('fallbacks') or []):
         if not isinstance(f, dict) or not f.get('base_url'):
@@ -951,6 +952,7 @@ def ai_model_pool(cfg: dict, rotate: int = 0) -> list:
         pool.append({'name': (f.get('name') or f.get('model') or f'备用{len(pool)}'),
                      'base_url': f['base_url'],
                      'model': f.get('model') or '',
+                     'api': f.get('api') or '',
                      'api_key': f.get('api_key') or cfg.get('api_key') or ''})
     seen, out = set(), []
     for m in pool:
@@ -999,6 +1001,8 @@ def ai_chat_stream(m: dict, messages: list, timeout: int = 120, on_delta=None,
     base = (m.get('base_url') or '').rstrip('/')
     if not base:
         raise RuntimeError('未配置 base_url')
+    if m.get('api') == 'responses':
+        raise _NoStream('responses API 用普通请求')
     u = urlparse(base + '/chat/completions')
     payload = {
         'model': m.get('model') or 'gpt-4o-mini',
@@ -1174,10 +1178,66 @@ def ai_chat_any(cfg: dict, messages: list, prog=None, timeout=None, rotate: int 
     raise RuntimeError('所有模型都连不上：' + '; '.join(errs))
 
 
+def ai_chat_responses(cfg: dict, messages: list, timeout: int = 180, with_tools: bool = True) -> dict:
+    """OpenAI Responses API 适配：把 Chat 格式 messages 转成 input，响应转回 Chat 格式。
+
+    用于已停用 /chat/completions、仅保留 /v1/responses 的模型（如 xing4.1-preview）。
+    """
+    base = (cfg.get('base_url') or '').rstrip('/')
+    if not base:
+        raise RuntimeError('未配置 base_url')
+    inp = []
+    for m in messages:
+        role, content = m.get('role'), m.get('content')
+        if role == 'tool':
+            inp.append({'type': 'function_call_output',
+                        'call_id': m.get('tool_call_id') or '',
+                        'output': content or ''})
+        elif role == 'assistant' and m.get('tool_calls'):
+            inp.append({'role': 'assistant', 'content': content or ''})
+            for c in m['tool_calls']:
+                fn = c.get('function') or {}
+                inp.append({'type': 'function_call',
+                            'call_id': c.get('id') or '',
+                            'name': fn.get('name') or '',
+                            'arguments': fn.get('arguments') or '{}'})
+        else:
+            inp.append({'role': role, 'content': content or ''})
+    payload = {'model': cfg.get('model') or 'gpt-4o-mini', 'input': inp,
+               'temperature': float(cfg.get('temperature') or 0.2)}
+    if with_tools:
+        payload['tools'] = AI_TOOLS
+        payload['tool_choice'] = 'auto'
+    body = json.dumps(payload, ensure_ascii=False).encode('utf-8')
+    req = urlrequest.Request(base + '/responses', data=body, method='POST', headers={
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + (cfg.get('api_key') or ''),
+    })
+    with urlrequest.urlopen(req, timeout=timeout) as resp:
+        data = json.loads(resp.read().decode('utf-8'))
+    parts, calls = [], {}
+    for item in (data.get('output') or []):
+        if item.get('type') == 'function_call':
+            calls[item.get('call_id') or ''] = {
+                'id': item.get('call_id') or '', 'type': 'function',
+                'function': {'name': item.get('name') or '',
+                             'arguments': item.get('arguments') or '{}'}}
+        for c in (item.get('content') or []):
+            if c.get('type') == 'output_text' and c.get('text'):
+                parts.append(c['text'])
+    msg = {'role': 'assistant', 'content': ''.join(parts) or None}
+    if calls:
+        msg['tool_calls'] = list(calls.values())
+    return {'choices': [{'message': msg, 'finish_reason': 'stop'}],
+            'usage': data.get('usage')}
+
+
 def ai_chat(cfg: dict, messages: list, timeout: int = 180, with_tools: bool = True) -> dict:
     base = (cfg.get('base_url') or '').rstrip('/')
     if not base:
         raise RuntimeError('未配置 base_url')
+    if cfg.get('api') == 'responses':
+        return ai_chat_responses(cfg, messages, timeout, with_tools)
     url = base + '/chat/completions'
     payload = {
         'model': cfg.get('model') or 'gpt-4o-mini',
