@@ -17,7 +17,7 @@ import argparse, importlib.util, json, random, re, sys
 from pathlib import Path
 
 _here = Path(__file__).resolve().parent
-spec = importlib.util.spec_from_file_location('srv', _here / 'serve.py')
+spec = importlib.util.spec_from_file_location('srv', _here.parent / 'serve.py')
 srv = importlib.util.module_from_spec(spec); sys.modules['srv'] = srv; spec.loader.exec_module(srv)
 spec2 = importlib.util.spec_from_file_location('probe', _here / 'ftk_probe.py')
 probe = importlib.util.module_from_spec(spec2); sys.modules['probe'] = probe; spec2.loader.exec_module(probe)

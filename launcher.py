@@ -32,12 +32,9 @@ def home_dir() -> Path:
 
 # 需要复制到持久目录的资源（相对 RES）。数据目录 data/ 不复制（用户生成）。
 _COPY_FILES = [
-    "index.html", "version.json", "serve.py", "updater.py", "build_data.py",
-    "build_banlist.py", "build_ftk.py", "build_replay.py", "ftk_probe.py",
-    "ftk_solver.py", "deck_sim.py", "dfs_solver.py", "dfs_solver.sh",
-    "beam_solver.py", "beam_solver.sh", "xyz_summon_modes.py", "ocgcli.py",
+    "index.html", "version.json", "serve.py", "updater.py",
 ]
-_COPY_DIRS = ["web"]
+_COPY_DIRS = ["web", "solvers"]
 
 
 def prepare_home() -> Path:

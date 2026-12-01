@@ -94,7 +94,7 @@ def solve(setup_dict: dict, max_depth: int = 40, max_nodes: int = 5000,
     cards = cards_db()
     # normalize 兼容模型传的大写 position / 未知字段（与 serve._normalize_setup 同语义）
     import importlib.util as _iu
-    _sp = _iu.spec_from_file_location('srv_norm', str(HERE / 'serve.py'))
+    _sp = _iu.spec_from_file_location('srv_norm', str(HERE.parent / 'serve.py'))
     _srv = _iu.module_from_spec(_sp); sys.modules['srv_norm'] = _srv; _sp.loader.exec_module(_srv)
     setup = Setup.model_validate(_srv._normalize_setup(setup_dict)) if isinstance(setup_dict, dict) else Setup.model_validate(setup_dict)
     d = Duel(cards, setup)

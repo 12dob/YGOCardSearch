@@ -21,7 +21,7 @@ import sys
 import time
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).resolve().parent.parent  # 项目根（脚本在 solvers/ 下）
 DATA = HERE / "data"
 OUT_DIR = DATA / "replay"
 

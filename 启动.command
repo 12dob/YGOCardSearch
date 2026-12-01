@@ -22,7 +22,7 @@ hr
 if [ ! -f data/cards.json ]; then
   echo "[i] 首次运行，正在从 cards.cdb 生成索引…"
   echo
-  if ! $PY build_data.py --gzip; then
+  if ! $PY solvers/build_data.py --gzip; then
     echo
     echo "[x] 索引生成失败。请确认已安装 python3，且 YGOPro2 的 cards.cdb 存在。"
     echo
@@ -35,7 +35,7 @@ fi
 # ---------- 1.5 禁卡表（缺失或 lflist.conf 更新后重建） ----------
 if [ ! -f data/banlist.json ]; then
   echo "[i] 生成禁卡表…"
-  $PY build_banlist.py || echo "[!] 禁卡表生成失败（不影响使用，只是没有禁卡标记）"
+  $PY solvers/build_banlist.py || echo "[!] 禁卡表生成失败（不影响使用，只是没有禁卡标记）"
   echo
 fi
 

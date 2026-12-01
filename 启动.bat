@@ -36,12 +36,12 @@ if not exist "data\cards.json" (
     echo     如果提示找不到 cards.cdb，没关系——启动后网页会弹出配置引导，
     echo     填入你的 MyCard/YGOPro2 卡库路径后点"重新生成索引"即可。
     echo.
-    %PY% build_data.py --gzip
+    %PY% solvers/build_data.py --gzip
     if errorlevel 1 echo [!] 索引未生成，先继续启动；网页里配置好路径再重建。
 )
 if not exist "data\banlist.json" (
     echo [i] 生成禁卡表...
-    %PY% build_banlist.py >nul 2>&1 || echo [!] 禁卡表跳过（不影响检索）
+    %PY% solvers/build_banlist.py >nul 2>&1 || echo [!] 禁卡表跳过（不影响检索）
 )
 
 REM ---------- 3. 端口占用检查 ----------

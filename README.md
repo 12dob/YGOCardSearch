@@ -29,7 +29,7 @@
 
 - 本仓库**只开源代码**。卡名 / 效果 / 卡图版权归 KONAMI，不随仓库分发。
 - 首次使用：装 MyCard 或 YGOPro2 并下载一次数据 → 打开本工具（exe / 启动脚本 / 网页），配置引导里**只填一个 ygopro2 文件夹路径**，自动配好卡库/卡图并重建索引。
-- 禁卡表：`build_banlist.py` 从本机 `lflist.conf` 生成。
+- 禁卡表：`solvers/build_banlist.py` 从本机 `lflist.conf` 生成。
 - AI 分析：`ai_config.example.json` 复制为 `ai_config.json` 填 OpenAI 兼容端点（不进仓库）。
 - 启动：macOS 双击 `启动.command`，Windows 双击 `启动.bat` 或直接运行单 exe。详见「二、快速开始」。
 
@@ -41,7 +41,7 @@
 帮我部署游戏王卡片工具 YGOCardSearch：
 1. git clone https://github.com/12dob/YGOCardSearch
 2. 找本机的 YGOPro2 / MyCard 数据目录（特征：目录里有 cdb/cards.cdb 和 picture/card，Mac 常见 ~/Library/Application Support/MyCardLibrary/ygopro2，Windows 在 C:\Users\<用户名> 下找 MyCardLibrary）
-3. 在项目根写 paths.json（"cdb" 指 cards.cdb、"pics" 指 picture/card、"deck" 指卡组目录，不存在就创建），然后跑 python build_data.py 和 python build_banlist.py
+3. 在项目根写 paths.json（"cdb" 指 cards.cdb、"pics" 指 picture/card、"deck" 指卡组目录，不存在就创建），然后跑 python solvers/build_data.py 和 python solvers/build_banlist.py
 4. 启动 python serve.py，验证 http://127.0.0.1:8777/ 返回 200
 5. 我要用 AI 分析的话，问我 base_url / model / api_key，写入 ai_config.json
 ```
@@ -85,7 +85,7 @@ YGOPro2 的卡库搜索基本只有「名字 + 类型」，这套检索工具把
 **首次使用网页会自动弹出「配置引导」**，按引导填好卡库/卡图/卡组路径即可（见下）。
 
 > 没有 Python？去 https://www.python.org/downloads/ 装 3.10+，Windows 安装时**务必勾选 Add Python to PATH**。
-> 命令行手动启动（两系统通用）：`python build_data.py --gzip` 然后 `python serve.py --open`。
+> 命令行手动启动（两系统通用）：`python solvers/build_data.py --gzip` 然后 `python serve.py --open`。
 
 ### 首次配置引导（两个系统都要做一次）
 
@@ -129,7 +129,7 @@ curl -s http://127.0.0.1:8777/ | head -c 50            # 验证 HTTP 200
 ### 方式 B：命令行
 
 ```bash
-python3 build_data.py --gzip      # 生成索引（已生成过可跳过）
+python3 solvers/build_data.py --gzip      # 生成索引（已生成过可跳过）
 python3 serve.py --open           # → http://127.0.0.1:8777
 ```
 
@@ -154,35 +154,37 @@ python3 serve.py --open           # → http://127.0.0.1:8777
 
 ```
 YGOCardSearch/
-├── build_data.py      # CDB + 卡图目录 → data/cards.json
-├── build_banlist.py   # lflist.conf → data/banlist.json（禁卡表）
-├── build_ftk.py       # 视频 → 抽帧/OCR/卡图匹配 → data/ftk/last.json
-├── build_replay.py    # YGOPro 回放 .yrp → 事件流 → data/replay/last.json
+├── serve.py           # 本地服务器（检索 / 卡组 / AI / 更新 API）
+├── index.html         # 页面骨架
+├── launcher.py        # Windows 单 exe 入口（pywebview 最大化窗口）
+├── updater.py         # GitHub Release 版本检查 + 国内镜像下载
+├── version.json       # 当前版本号（自动更新比对用）
+├── web/
+│   ├── app.js         # 检索 / 卡组编辑 / 展开画布 / AI 面板
+│   ├── ftk.js         # FTK 视频拆解面板
+│   └── style.css      # 暗色金饰主题
+├── solvers/           # 构建与求解器脚本（服务以相对路径调用）
+│   ├── build_data.py    # CDB + 卡图目录 → data/cards.json
+│   ├── build_banlist.py # lflist.conf → data/banlist.json（禁卡表）
+│   ├── build_ftk.py     # 视频 → 抽帧/OCR/卡图匹配 → data/ftk/last.json
+│   ├── build_replay.py  # YGOPro 回放 .yrp → 事件流 → data/replay/last.json
+│   ├── ocr_fallback.py  # OCR 兜底（仅"有图无数据"的新卡）
+│   ├── ftk_solver.py / ftk_probe.py / deck_sim.py   # 引擎 FTK 求解
+│   ├── beam_solver.* / dfs_solver.*                  # FTK 搜索器（.sh 需 ygo-judge .venv）
+│   └── ocgcli.py / xyz_summon_modes.py               # OCG 工具 / 超量召唤方式提取
 ├── tools/
 │   └── ftk_ocr.swift  # macOS Vision 批量 OCR（首次运行自动 swiftc 编译）
-├── serve.py           # 本地服务器（gzip / 卡图映射 / 防目录穿越）
-├── ocr_fallback.py    # OCR 兜底（仅"有图无数据"的新卡）
-├── index.html         # 页面骨架
-├── web/
-│   ├── app.js         # 检索 / 虚拟滚动 / 收藏 / 弹窗
-│   ├── ftk.js         # FTK 视频拆解面板 + 展开解析画布
-│   └── style.css      # 暗色金饰主题
-└── data/
+└── data/              # 生成物（不入库，本地生成）
     ├── cards.json     # 5.76 MB（gzip 1.2 MB）
-    ├── cards.js       # 同上，file:// 兜底
     ├── banlist.json   # 禁卡表（禁止 90 / 限制 89 / 准限制 14）
-    ├── banlist.js     # 同上，file:// 兜底
-    ├── cardhash.json  # 卡图 dHash 索引（1.1 MB，图片相似度用）
-    ├── ftk/           # FTK 拆解结果 last.json + 运行日志
-    ├── replay/        # 回放解析结果 last.json
-    └── manifest.json  # 版本戳，用于"有新索引"提示
+    └── …              # 详见 manifest.json
 ```
 
 **更新禁卡表**：桌面版 YGOPro 更新卡表后，重跑一次即可
 
 ```bash
-python3 build_banlist.py             # 默认读 MyCardLibrary/ygopro2/config/lflist.conf
-python3 build_banlist.py /path/to/lflist.conf   # 或手动指定
+python3 solvers/build_banlist.py             # 默认读 MyCardLibrary/ygopro2/config/lflist.conf
+python3 solvers/build_banlist.py /path/to/lflist.conf   # 或手动指定
 ```
 
 它只取 `lflist.conf` 里**第一张表**（YGOPro 把最新的排最前），并自动过滤掉本地 `cards.json` 里不存在的 id。
@@ -334,7 +336,7 @@ python3 build_banlist.py /path/to/lflist.conf   # 或手动指定
 | 层 | 来源 | 例子 | 数量 |
 |---|---|---|---|
 | 脚本类别 | `script/c<id>.lua` 的 `SetCategory(CATEGORY_*)` | 特殊召唤、加手卡、破坏、检索、效果无效 | 34 |
-| 文本语义 | `build_data.py` 的 `TEXT_CATS` 正则 | **破坏手卡、无法发动、卡组破坏、不会被破坏、无效并破坏、除外墓地、除外回收、卡组顶操作、直接攻击、攻守互换、灵摆刻度变动、不能作为素材、对方回合可发动、同名卡限制** | +15 |
+| 文本语义 | `solvers/build_data.py` 的 `TEXT_CATS` 正则 | **破坏手卡、无法发动、卡组破坏、不会被破坏、无效并破坏、除外墓地、除外回收、卡组顶操作、直接攻击、攻守互换、灵摆刻度变动、不能作为素材、对方回合可发动、同名卡限制** | +15 |
 
 两层合并后共 **49 类**。`TEXT_CATS` 的 15 条正则编译成一个带具命名组的大正则，每张卡只扫一遍，全库重算仍只需 1.7 s。
 
@@ -348,7 +350,7 @@ python3 build_banlist.py /path/to/lflist.conf   # 或手动指定
 
 ### 禁卡表
 
-`build_banlist.py` 读 YGOPro2 的 `config/lflist.conf`，只取**第一张表**（YGOPro 把最新的排最前），输出三级：
+`solvers/build_banlist.py` 读 YGOPro2 的 `config/lflist.conf`，只取**第一张表**（YGOPro 把最新的排最前），输出三级：
 
 ```
 !2026.4
@@ -887,7 +889,7 @@ ydk 解析：`#main` / `#extra` / `!side` 三段，库里没有的卡 id 自动�
 ## 十、卡包更新后怎么办
 
 ```bash
-python3 build_data.py --gzip
+python3 solvers/build_data.py --gzip
 ```
 
 前端开着的话会自动提示"检测到新索引，刷新页面生效"。新增的卡图只要按 `<卡id>.jpg` 放进原目录就会被自动识别，不需要改任何代码。

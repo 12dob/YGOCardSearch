@@ -17,7 +17,7 @@ from pathlib import Path
 
 import importlib.util
 _here = Path(__file__).resolve().parent
-spec = importlib.util.spec_from_file_location('srv', _here / 'serve.py')
+spec = importlib.util.spec_from_file_location('srv', _here.parent / 'serve.py')
 srv = importlib.util.module_from_spec(spec); sys.modules['srv'] = srv; spec.loader.exec_module(srv)
 
 CDB = '/Users/apple/Library/Application Support/MyCardLibrary/ygopro2/cdb/cards.cdb'

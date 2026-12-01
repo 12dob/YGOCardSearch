@@ -584,7 +584,7 @@ def ai_search_ftk(args: dict) -> dict:
     try:
         tmp.parent.mkdir(parents=True, exist_ok=True)
         tmp.write_text(json.dumps(setup, ensure_ascii=False), encoding='utf-8')
-        solver = HERE / 'dfs_solver.sh'
+        solver = HERE / 'solvers' / 'dfs_solver.sh'
         cmd = [str(solver), '--setup', str(tmp),
                '--max-depth', '40', '--max-nodes', str(max_nodes),
                '--time-limit', str(time_limit), '--json']
@@ -1709,7 +1709,7 @@ def ai_analyze(payload: dict, progress=None) -> dict:
     # 模型推理链时最易错的就是把「只能正规召唤」的卡（如戴森球需3只10星）当重叠链一环。
     xyz_mode_block = ''
     try:
-        _sp = importlib.util.spec_from_file_location('xyz_modes', str(HERE / 'xyz_summon_modes.py'))
+        _sp = importlib.util.spec_from_file_location('xyz_modes', str(HERE / 'solvers' / 'xyz_summon_modes.py'))
         _xm = importlib.util.module_from_spec(_sp); sys.modules['xyz_modes'] = _xm; _sp.loader.exec_module(_xm)
         _extra_ids = [int(c) for c in (deck.get('extra') or {})]
         _modes = [_xm.extract_mode(cid) for cid in _extra_ids]
@@ -1953,7 +1953,7 @@ FTK_DIR = HERE / "data" / "ftk"
 REPLAY_DIR = HERE / "data" / "replay"
 FTK_LOG = FTK_DIR / "run.log"
 FTK_PY = HERE / ".venv" / "bin" / "python"
-FTK_SCRIPT = HERE / "build_ftk.py"
+FTK_SCRIPT = HERE / "solvers" / "build_ftk.py"
 FTK_TASK: dict = {"proc": None, "start": 0.0, "video": "", "log": ""}
 
 MIME = {
@@ -2114,7 +2114,7 @@ class Handler(BaseHTTPRequestHandler):
             if getattr(sys, "frozen", False):
                 cmd = [sys.executable, "--rebuild"]
             else:
-                cmd = [sys.executable, str(HERE / "build_data.py")]
+                cmd = [sys.executable, str(HERE / "solvers" / "build_data.py")]
             cp = subprocess.run(cmd, capture_output=True, text=True, timeout=600, cwd=str(HERE))
             if cp.returncode == 0:
                 return self._json(200, {"ok": True, "out": cp.stdout[-2000:]})
@@ -2457,7 +2457,7 @@ class Handler(BaseHTTPRequestHandler):
 
         REPLAY_DIR.mkdir(parents=True, exist_ok=True)
         out = REPLAY_DIR / "last.json"
-        cmd = [str(HERE / ".venv" / "bin" / "python"), str(HERE / "build_replay.py"),
+        cmd = [str(HERE / ".venv" / "bin" / "python"), str(HERE / "solvers" / "build_replay.py"),
                str(p), "--out", str(out)]
         r = subprocess.run(cmd, capture_output=True, text=True, cwd=str(HERE), timeout=180)
         if not out.is_file():

@@ -420,7 +420,7 @@ def build(cdb: Path, pics: Path, out_dir: Path, do_gzip: bool) -> None:
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description="生成 YGOCardSearch 索引")
     # 配置引导保存的路径优先，命令行显式参数再覆盖
-    _paths = Path(__file__).parent / "paths.json"
+    _paths = Path(__file__).parent.parent / "paths.json"
     _d = {}
     if _paths.is_file():
         try: _d = json.loads(_paths.read_text(encoding="utf-8"))
@@ -429,7 +429,7 @@ if __name__ == "__main__":
     _pics = Path(_d["pics"]).expanduser() if _d.get("pics") and Path(_d["pics"]).expanduser().is_dir() else DEFAULT_PICS
     ap.add_argument("--cdb", type=Path, default=_cdb)
     ap.add_argument("--pics", type=Path, default=_pics)
-    ap.add_argument("--out", type=Path, default=Path(os.environ.get("YGO_HOME") or Path(__file__).parent) / "data")
+    ap.add_argument("--out", type=Path, default=Path(os.environ.get("YGO_HOME") or Path(__file__).parent.parent) / "data")
     ap.add_argument("--gzip", action="store_true", help="同时产出 cards.json.gz")
     a = ap.parse_args()
     build(a.cdb, a.pics, a.out, a.gzip)

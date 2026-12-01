@@ -21,14 +21,12 @@ def add_dir(rel):
         datas.append((str(p), rel))
 
 for _f in [
-    'index.html', 'version.json', 'serve.py', 'updater.py', 'build_data.py',
-    'build_banlist.py', 'build_ftk.py', 'build_replay.py', 'ftk_probe.py',
-    'ftk_solver.py', 'deck_sim.py', 'dfs_solver.py', 'dfs_solver.sh',
-    'beam_solver.py', 'beam_solver.sh', 'xyz_summon_modes.py', 'ocgcli.py',
+    'index.html', 'version.json', 'serve.py', 'updater.py',
     'ai_config.example.json',
 ]:
     add_file(_f)
 add_dir('web')
+add_dir('solvers')  # 脚本整目录打包，与 serve.py 的 HERE/'solvers'/... 引用一致
 
 # 不含 data/（卡数据、卡图、AI 会话、个人画布均不分发）
 
@@ -39,7 +37,7 @@ a = Analysis(
     datas=datas,
     hiddenimports=[
         'webview', 'webview.platforms', 'webview.platforms.edgechromium',
-        'webview.platforms.winforms', 'updater', 'serve', 'build_data',
+        'webview.platforms.winforms', 'updater', 'serve',
     ],
     hookspath=[],
     hooksconfig={},
