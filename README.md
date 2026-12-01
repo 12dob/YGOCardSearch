@@ -33,6 +33,21 @@
 - AI 分析：`ai_config.example.json` 复制为 `ai_config.json` 填 OpenAI 兼容端点（不进仓库）。
 - 启动：macOS 双击 `启动.command`，Windows 双击 `启动.bat` 或直接运行单 exe。详见「二、快速开始」。
 
+## 让 Agent 帮你部署
+
+不想手动？把下面这段粘给任意能执行终端命令的 AI agent（Claude / Cursor / Manus / pi…），它会自动定位你的数据、建索引、起服务：
+
+```text
+帮我部署游戏王卡片工具 YGOCardSearch：
+1. git clone https://github.com/12dob/YGOCardSearch
+2. 找本机的 YGOPro2 / MyCard 数据目录（特征：目录里有 cdb/cards.cdb 和 picture/card，Mac 常见 ~/Library/Application Support/MyCardLibrary/ygopro2，Windows 在 C:\Users\<用户名> 下找 MyCardLibrary）
+3. 在项目根写 paths.json（"cdb" 指 cards.cdb、"pics" 指 picture/card、"deck" 指卡组目录，不存在就创建），然后跑 python build_data.py 和 python build_banlist.py
+4. 启动 python serve.py，验证 http://127.0.0.1:8777/ 返回 200
+5. 我要用 AI 分析的话，问我 base_url / model / api_key，写入 ai_config.json
+```
+
+Windows 更省事：直接下 [Releases](https://github.com/12dob/YGOCardSearch/releases) 的单 exe，双击，按引导填一次 ygopro2 文件夹路径就行。
+
 ## 界面预览
 
 <table>
