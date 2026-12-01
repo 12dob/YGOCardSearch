@@ -88,6 +88,12 @@ def _wait_port(port: int, timeout: float = 30) -> bool:
 
 def run_rebuild():
     """在 HOME 上下文里重建索引。用 runpy 让 __file__ 指向 HOME，paths.json/输出目录自动正确。"""
+    try:
+        if getattr(sys.stdout, "reconfigure", None):  # Windows 子进程默认 gbk，强制 utf-8 防 ✓/emoji 崩
+            sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+            sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
     home = prepare_home()
     os.environ["YGO_HOME"] = str(home)
     script = home / "build_data.py"

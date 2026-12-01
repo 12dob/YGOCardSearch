@@ -2115,7 +2115,9 @@ class Handler(BaseHTTPRequestHandler):
                 cmd = [sys.executable, "--rebuild"]
             else:
                 cmd = [sys.executable, str(HERE / "solvers" / "build_data.py")]
-            cp = subprocess.run(cmd, capture_output=True, text=True, timeout=600, cwd=str(HERE))
+            cp = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                 timeout=600, cwd=str(HERE),
+                                 env={**os.environ, "PYTHONIOENCODING": "utf-8"})
             if cp.returncode == 0:
                 return self._json(200, {"ok": True, "out": cp.stdout[-2000:]})
             return self._json(200, {"ok": False, "msg": (cp.stderr or cp.stdout)[-1000:]})
