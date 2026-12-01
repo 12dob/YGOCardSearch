@@ -2226,6 +2226,11 @@ class Handler(BaseHTTPRequestHandler):
             for k in ("base_url", "model"):
                 if k in body:
                     cfg[k] = (body.get(k) or "").strip()
+            # 已停用 chat/completions、只支持 Responses API 的模型自动走 /v1/responses
+            if "api" in body:
+                cfg["api"] = (body.get("api") or "").strip()
+            elif "xing" in (cfg.get("model") or "").lower() or "responses" in (cfg.get("model") or "").lower():
+                cfg["api"] = "responses"
             key = (body.get("api_key") or "").strip()
             if key:                       # 空值表示保留原 key
                 cfg["api_key"] = key
@@ -2268,6 +2273,7 @@ class Handler(BaseHTTPRequestHandler):
                     out.append({"name": (f.get("name") or "").strip(),
                                 "base_url": f["base_url"].strip(),
                                 "model": (f.get("model") or "").strip(),
+                                "api": (f.get("api") or ("responses" if "xing" in (f.get("model") or "").lower() else "")).strip(),
                                 "api_key": k2 or cfg.get("api_key") or ""})
                 cfg["fallbacks"] = out
             ai_save_config(cfg)
