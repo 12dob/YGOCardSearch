@@ -126,3 +126,18 @@
 **修复**：把预算下沉到工具层硬约束——`ai_tool_loop` 分发处计数 get_card，第 7 次起直接返回错误（「deck_brief 已给全卡组原文，停止查卡，直接进入引擎验证与 propose_canvas」），`ai_analyze` 每次分析重置计数。软约束失效就用硬约束，这是本系统一贯的教训（同 claim 额度、search_ftk 上限）。
 **验证**：计数器机制 + analyze 重置已测；分发分支已落地（AST 通过）。完整行为验证（模型被 cap 后是否真的流向验证+交付）留到下次真实分析自然检验。
 **方法论沉淀**：提示词软约束对这个模型不可靠，重要预算必须做成工具层硬上限——已三次验证（claim 额度、search_ftk 上限、本次 get_card cap）。
+
+## 第 6 轮完善（完成度兜底 + team 计数修复 + 全链路验证，commit b5d0091/681bc32/e43389a）
+
+**完成度兜底（ai_tool_loop）**：模型输出文字结论时若 trace 缺引擎验证（verify_combo/search_ftk 二选一）或 propose_canvas，注入一次强制提醒（completion_reminded 防无限循环）。堵的是「编造工具不存在借口跳过交付步」的逃逸路径——提示词软约束不管用，工具层兜底。
+
+**team 模式计数泄漏修复**：_GET_CARD_SEEN 原本只在 ai_analyze 重置，team 模式直接调 ai_tool_loop 不经 ai_analyze → 全局计数永不重置、两 agent 共享一份预算。移入 ai_tool_loop 本体初始化，每次调用独立预算。
+
+**全链路冒烟验证（1830s，ok=True）**：
+- deck_brief: 1 次 ✓（一次读全卡组）
+- get_card: 0 次 ✓（不再逐张重读——deck_brief 被信任）
+- 引擎验证: 9 次 ✓（verify/search 真的跑了）
+- propose_canvas: 1 次 ✓（画布交付完成）
+- 对比前两轮冒烟（get_card 29 次、propose_canvas 0 次）：三层约束（deck_brief + get_card cap + 完成度兜底）协同生效，流程从「查卡黑洞」变成「读卡组→验证→交付」的完整闭环。
+
+**方法论**：冒烟脚本必须模拟真实路径（设置 _AI_DECK_IDS）——第 3 轮冒烟因绕过 ai_analyze 导致 deck_brief 全失败、结论无效，白跑 276s。测试脚本的 setup 缺陷会伪装成系统缺陷。
