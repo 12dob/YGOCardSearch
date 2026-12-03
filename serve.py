@@ -857,6 +857,7 @@ FTK 若靠多次触发（如银河波动每次超量 500），**必须用 search
 - 先 `search_mechanism(pattern='重叠超量', scope='deck')` 查**当前卡组里所有能在其它超量怪兽上面重叠超量召唤的卡**——每重叠一次就是一次独立超量召唤，每次都能触发银河波动 500。**这是本卡组反复触发 burn 的核心方式**，不要用「同一张卡循环」的标准去判断，也别判「循环件为0」就收手。
 - 再 `search_mechanism(pattern='超量素材回收'|'补素材'|'额外特召'|'堆墓循环'|'伤害倍增'|'卡组破坏'|'无卡可抽', scope='deck')` 查能补素材/放大伤害/特殊胜利的卡；`scope='all'` 找可加入的候选。
 - 对每条命中的卡 `get_card` 核对：是否「1回合1次」、叠上去后是否带 `不能作为超量素材` 限制（如要塞式叠完会锁死，链条断）、阶级能否接上（3·4阶→要塞式5阶→枪兵7阶；8阶→光子咆哮/重铠→反物质龙9阶）。
+**重叠例外必须读原文（血泪教训）**：判断「X 阶能否叠在 Y 阶上」时，光看卡面标注的「N星怪兽×素材数」不够——很多卡的效果栏写着**「也能在自己场上的 Z 阶超量怪兽上面重叠」**这类例外（实测：光子咆哮 28331069 明写「也能在 8 阶上重叠」=同阶可叠；枪兵 67630394 明写「也能在 5·6 阶上重叠」）。**必须 `get_card` 读效果原文里的重叠例外句**，不要用「新怪兽阶级必须高于底座」的通用规则就判「存疑/不成立」——那会误杀合法链。同时注意效果栏里「从卡组选 1 只特召**或作为超量素材**」的句子（如光子咆哮①）是可达素材来源，别只当成检索而漏算。
 算出**可实现的最大超量次数**，用它 × 单次伤害。
 
 **重叠超量的次数核算（关键，别再算少）**：卡组里「能在其它超量怪兽上重叠超量」的卡（光子咆哮 28331069 / 重铠 39030163 / 反物质龙 92517928 / 枪兵 67630394 / 要塞式 20145685 等），**每重叠召唤一次就是一次独立的超量召唤**，每次都触发银河波动 500。引擎实测：8阶重铠底座 → 反物质龙(500) → 重铠(500) → 光子咆哮(500) 连续叠，**不用从头凑素材**。所以超量次数不是「本回合从手牌做了几次」，而是**额外卡组里可连续重叠的超量卡张数**（能叠就一直叠，注意要塞式叠完会锁素材断链）。估算时要按这条链逐张数，别只算 4 次就收手。
@@ -1353,6 +1354,7 @@ def ai_tool_loop(cfg: dict, messages: list, prog, max_rounds: int,
         state['models'] = []
     used = []
     t0 = time.time()
+    empty_turns = 0               # reasoning 模型有时只输出思考、无文字无工具，需追问而非当成功
     budget = int(cfg.get('budget_sec') or 0)
     tool_cap = int(cfg.get('max_tools') or 30)   # 防止两个 agent 合计 50+ 次查卡拖满 deadline
     for rnd in range(max_rounds):
@@ -1390,8 +1392,16 @@ def ai_tool_loop(cfg: dict, messages: list, prog, max_rounds: int,
             calls = calls[:room]
 
         if not calls:
+            content = (msg.get('content') or '').strip()
+            if not content and empty_turns < 2:
+                empty_turns += 1
+                prog(step=f'{tag}未产出文字结论，要求补答（{empty_turns}/2）', tools=len(trace))
+                messages.append({'role': 'user', 'content':
+                    '你上一轮没有给出文字结论（可能只做了思考）。请直接用文字给出完整分析结论，'
+                    '不要只调用工具；如需提交画布请同时调用 propose_canvas。'})
+                continue
             prog(step=f'{tag}生成结论', tools=len(trace))
-            return {'ok': True, 'content': msg.get('content') or '', 'trace': trace,
+            return {'ok': True, 'content': content, 'trace': trace,
                     'canvas': proposed, 'usage': resp.get('usage'), 'models': used}
 
         messages.append({'role': 'assistant', 'content': msg.get('content') or '',
