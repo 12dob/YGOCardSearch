@@ -1403,6 +1403,7 @@ def ai_tool_loop(cfg: dict, messages: list, prog, max_rounds: int,
     state 是外部共享的观察窗口：每查一次卡就把 trace 写进去，
     这样即使 agent 被 deadline 放弃，它做过的工作也不会凭空消失。
     """
+    _GET_CARD_SEEN['n'] = 0  # 每次工具循环独立预算（覆盖单分析/追问/team 多 agent 各一份）
     trace = []
     proposed = None
     if state is not None:
