@@ -1411,6 +1411,7 @@ def ai_tool_loop(cfg: dict, messages: list, prog, max_rounds: int,
     used = []
     t0 = time.time()
     empty_turns = 0               # reasoning 模型有时只输出思考、无文字无工具，需追问而非当成功
+    completion_reminded = False     # 完成度兜底只提醒一次，避免无限循环
     budget = int(cfg.get('budget_sec') or 0)
     tool_cap = int(cfg.get('max_tools') or 30)   # 防止两个 agent 合计 50+ 次查卡拖满 deadline
     for rnd in range(max_rounds):
@@ -1455,6 +1456,19 @@ def ai_tool_loop(cfg: dict, messages: list, prog, max_rounds: int,
                 messages.append({'role': 'user', 'content':
                     '你上一轮没有给出文字结论（可能只做了思考）。请直接用文字给出完整分析结论，'
                     '不要只调用工具；如需提交画布请同时调用 propose_canvas。'})
+                continue
+            # 完成度兜底：流程要求引擎验证 + propose_canvas 交付，跳过任何一步都强制提醒
+            # （实测模型会编造「工具不存在」借口跳过交付步，提示词软约束不管用，用这条硬提醒堵）
+            done_tools = {t.get('tool') for t in trace}
+            missed = [t for t in ('verify_combo', 'search_ftk', 'propose_canvas') if t not in done_tools]
+            if missed and not calls and not completion_reminded:
+                completion_reminded = True
+                prog(step=f'{tag}流程未完成（缺 {"、".join(missed)}），强制补做提醒', tools=len(trace))
+                messages.append({'role': 'user', 'content':
+                    f'⚠️ 你还没调用 {"、".join(missed)}——流程未完成。'
+                    '引擎验证（verify_combo 或 search_ftk）是结论成立的铁证，propose_canvas 是画布交付。'
+                    '现在补做这两步（哪怕验证失败也要给出 best_damage 证据），然后输出最终文字结论。'})
+                empty_turns = 0
                 continue
             prog(step=f'{tag}生成结论', tools=len(trace))
             return {'ok': True, 'content': content, 'trace': trace,
