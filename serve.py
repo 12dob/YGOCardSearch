@@ -510,7 +510,7 @@ def verify_combo(args: dict, state: dict = None) -> dict:
     counter = state if state is not None else _ENGINE_CALLS
     purpose = (args.get('purpose') or 'dispute').strip()
     field = 'claim_calls' if purpose == 'claim' else 'engine_calls'
-    cap = 1 if purpose == 'claim' else 3
+    cap = 2 if purpose == 'claim' else 3
     if int(counter.get(field, 0)) >= cap:
         return {'ok': False,
                 'note': f'本次分析{purpose}类引擎验证已达 {cap} 次上限。请用已有结果下结论，并务必调用 propose_canvas 交付修正画布。'}
@@ -864,8 +864,16 @@ FTK 若靠多次触发（如银河波动每次超量 500），**必须用 search
 
 若找不到循环件导致只能做 2~3 次，要明确写「卡组内 search_mechanism 命中 0 条循环件，故最多 N 次」，这就是穷举式证据，而不是含糊的「存疑」。
 
-## 1c. FTK 成立性判定
-把上面求和的**可达总伤害**和 8000 比较，并算上「特殊胜利」这类不看伤害的赢法。先攻无战斗阶段只允许排除战斗伤害，不影响效果伤害与特殊胜利。**任何一条能让对方 LP 归零的路径成立就算 FTK 成立**；判定不成立前，先确认已把穷举清单全部核算过。
+## 1c. FTK 成立性判定 —— 判不成立前必须过 1f 缺口闭合关
+把上面求和的**可达总伤害**和 8000 比较，并算上「特殊胜利」这类不看伤害的赢法。先攻无战斗阶段只允许排除战斗伤害，不影响效果伤害与特殊胜利。**任何一条能让对方 LP 归零的路径成立就算 FTK 成立**；判定不成立前，先确认已把穷举清单全部核算过，**且已完成 1f 缺口闭合**。
+
+## 1f. 缺口闭合（判「FTK 不成立」前必做，不许算个数字就收工）
+**血泪教训：模型算出「差 500」就收手说 FTK 不成立，但差 500 = 差 1 次超量触发，补 1 张卡就能闭合——这不是「不成立」，是「还差一步优化」。** 判不成立前必须走完下面四步，把缺口逼到真正无法闭合才算数：
+- **① 量化缺口**：写清「差多少伤害 / 差几次触发 / 差哪张卡」。例如「条件上限 7500，差 500 = 差 1 次银河波动触发（500/次）」。缺口是数字，不是「好像不够」。
+- **② 反向搜补缺口的卡（严格限量，别刷屏）**：按缺口类型 `search_mechanism(pattern='补素材'|'重叠超量'|'给与伤害'|'伤害倍增'|'特殊胜利', scope='all')` 搜**全卡库**（不限于当前卡组），**最多 3 次 search_mechanism + 2 次 get_card**，找能补这一次触发/这 500 伤害的卡。特别注意效果栏里「从卡组特召**或作为超量素材**」「取除素材→特召 X 星怪兽」「也能在 X 阶上重叠」这类能补素材/白嫖次数的句子——这类卡才是真缺口解。搜到 1~2 个高相关候选就**立刻停手进入③**，不许 `search_cards` 反复查同类卡（实测模型曾连查 20 次仍不去引擎验证，浪费 27 分钟）。
+- **③ 构造加卡后的链并引擎验证（最高优先级，别被搜卡挤掉）**：**先把引擎验证跑掉，再考虑补搜**。把补卡塞进卡组的替换方案写清（加谁、去掉谁、废件 ±N），然后把**加卡后的关键局面**摆进 `verify_combo(purpose='claim', setup 里对方 LP=8000, mode='auto')` 实跑——**只有引擎真把 8000 打到 0 才算缺口闭合成功**。注意 claim 额度有 2 次，第一次失败可调素材再试一次。**这是 1f 的终点动作，做完就收尾。**
+- **④ 按结果改写判定**：闭合成功 → 结论改成「**FTK 成立（需调整卡组：加 X 去 Y，废件 ±N）**」，并给出引擎验证的 duel_id 与伤害事件；闭合失败 → 才允许写「FTK 不成立」，但必须写明「已尝试补缺口：试了哪些卡、引擎实测仍差 X」，不许只丢一句「差 500 所以不成立」。
+**缺口很大（如差 5000 以上）也必须至少走①②，证明确实没有低成本闭合路径，才能判不成立。**
 
 ## 1d. 引擎验证争议点（必做，拿铁证）
 凡是「这条线规则上到底成不成立」「伤害到底多少」「能否一回合多次触发」这类争议，**必须用 `verify_combo` 让真实 EDOPro 引擎跑一遍**，不许只用卡面文本推断：
@@ -927,7 +935,7 @@ FTK 若靠多次触发（如银河波动每次超量 500），**必须用 search
 硬性要求：
 - **必须先用 search_cards / get_card 查证再下结论**，不要凭记忆臆造卡名、id、效果或数值。
 - 画布上已有的卡不用重复检索，直接用已给数据；要找替代者时用 expand_related 或 search_cards。
-- **查卡要精打细算**：优先 expand_related 一次拿到一批相关卡，get_card 只用于确认关键争议卡；总查卡不要超过 20 次，够用就立刻进入第 6 步提交画布，别无限验证。
+- 查卡要精打细算：优先 expand_related 一次拿到一批相关卡，get_card 只用于确认关键争议卡；**分析阶段（第 0~1e 步）总查卡不超过 20 次**，**1f 缺口闭合阶段额外给 8 次额度**（用 scope='all' 搜补缺口卡）。够用就立刻进入第 6 步提交画布，别无限验证。
 - 引用卡片一律写「卡名（id）」。
 - 不确定就明说不确定，不要编造。
 - 简体中文，结构化分点，避免空泛套话。
@@ -1852,7 +1860,7 @@ def ai_analyze(payload: dict, progress=None) -> dict:
         {'role': 'system', 'content': AI_SYSTEM_PROMPT},
         {'role': 'user', 'content': user_msg},
     ]
-    max_rounds = int(cfg.get('max_rounds') or 8)
+    max_rounds = int(cfg.get('max_rounds') or 12)
     result = ai_team_orchestrate(cfg, messages, prog, max_rounds)
 
     # 落盘为会话存档（可继续追问）
@@ -1938,7 +1946,7 @@ def ai_run_chat(tid: str, session_id: str, text: str) -> None:
             if m.get('role') in ('user', 'assistant') and (m.get('content') or '').strip():
                 msgs.append({'role': m['role'], 'content': m['content']})
         result = ai_tool_loop(cfg, msgs, lambda **kw: task.update(kw),
-                              int(cfg.get('max_rounds') or 8), state={})
+                              int(cfg.get('max_rounds') or 12), state={})
         if result.get('ok'):
             sess = ai_sess_load(session_id) or sess
             sess['messages'].append({'role': 'assistant',
@@ -2299,7 +2307,7 @@ class Handler(BaseHTTPRequestHandler):
             "base_url": cfg.get("base_url", ""),
             "model": cfg.get("model", ""),
             "has_key": bool(cfg.get("api_key")),
-            "max_rounds": cfg.get("max_rounds", 8),
+            "max_rounds": cfg.get("max_rounds", 12),
             "timeout": cfg.get("timeout", 120),
             "agent_wait": cfg.get("agent_wait", 420),
             "budget_sec": cfg.get("budget_sec", 0),
