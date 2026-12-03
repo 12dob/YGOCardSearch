@@ -141,3 +141,13 @@
 - 对比前两轮冒烟（get_card 29 次、propose_canvas 0 次）：三层约束（deck_brief + get_card cap + 完成度兜底）协同生效，流程从「查卡黑洞」变成「读卡组→验证→交付」的完整闭环。
 
 **方法论**：冒烟脚本必须模拟真实路径（设置 _AI_DECK_IDS）——第 3 轮冒烟因绕过 ai_analyze 导致 deck_brief 全失败、结论无效，白跑 276s。测试脚本的 setup 缺陷会伪装成系统缺陷。
+
+## 第 7 轮完善（claim 卡组校验，commit 本轮）
+
+**漏洞**：verify_combo 的 claim 模式（验证「FTK 成立但需调整卡组」的第二档结论）**没有卡组校验**——模型可往 setup 里塞任意卡组外的牌跑出伤害，伪造「加 X 去 Y 后 FTK 成立」。这是 hand-place 问题的模型自主变体（上轮是模型编造「工具不存在」逃交付，这轮是它可以在 claim 验证里塞卡）。
+
+**修复**：`_claim_setup_check`——claim 模式下 p1（被验证的调整后卡组）里所有卡（monsters/spells_traps/hand/extra_deck/deck/graveyard/banished + materials）必须来自原卡组（_AI_DECK_IDS）或 `added_cards` 参数声明的替换卡，否则直接拒绝执行。p2（对方）不受限；_AI_DECK_IDS 为空时跳过校验（兼容直接调用）。verify_combo schema 加 added_cards 参数，提示词 1f③ 教模型传它。
+
+**验证**：卡组内卡+卡组外卡 → 只拒卡组外的 ✓；声明替换卡 → 过校验进引擎 ✓；dispute 模式不受限 ✓。踩了个测试陷阱：_AI_DECK_IDS 在 ai_analyze 里是 int 集合，测试用 str 集合会误拒——测试脚本必须模拟生产同款类型。
+
+**提示词一致性修复**：步骤编号 1f 插在 1c 与 1d 之间易混淆，加「执行顺序」图（0→0.5→1→1b→1c→1d→1e→1e2→1f→2→2.5→3→4→5→6），并注明 1f 是「不成立」判定前最后一道关。
