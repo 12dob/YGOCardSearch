@@ -512,6 +512,52 @@ def _normalize_setup(setup: dict) -> dict:
     return out
 
 
+def _claim_setup_check(setup: dict, extra_ids: set) -> list:
+    """claim 模式卡组校验：p1（被验证的调整后卡组）里出现的卡必须来自原卡组或声明的替换卡。
+    防止模型往 setup 里塞卡组外的牌伪造「FTK 成立但需调整卡组」结论（hand-place 变体）。
+    p2（对方）不受限；_AI_DECK_IDS 为空（未加载卡组）时跳过校验。"""
+    if not _AI_DECK_IDS:
+        return []
+    loaded = ai_cards()
+    if not loaded:
+        return []
+    rows, idx, _meta = loaded
+    idi, nni = idx.get('id', 0), idx.get('name', 1)
+    name2id = {}
+    for r in rows:
+        try:
+            name2id[str(r[nni])] = int(r[idi])
+        except (TypeError, ValueError):
+            pass
+    def resolve(c):
+        if isinstance(c, int):
+            return c
+        s = str(c)
+        if s.isdigit():
+            try: return int(s)
+            except ValueError: return None
+        return name2id.get(s)
+    bad = []
+    p1 = setup.get('p1') or {}
+    for key in ('monsters', 'spells_traps', 'hand', 'extra_deck', 'deck', 'graveyard', 'banished'):
+        for it in (p1.get(key) or []):
+            card = it.get('card') if isinstance(it, dict) else it
+            cid = resolve(card)
+            if cid is None:
+                continue
+            if cid not in _AI_DECK_IDS and cid not in extra_ids:
+                bad.append(str(card)[:30])
+            # materials 也要查（超量底座素材常单独摆）
+        # 嵌套 materials
+        for it in (p1.get(key) or []):
+            if isinstance(it, dict):
+                for m in (it.get('materials') or []):
+                    cid = resolve(m if isinstance(m, str) else (m or {}).get('card'))
+                    if cid is not None and cid not in _AI_DECK_IDS and cid not in extra_ids:
+                        bad.append('素材:' + str(m)[:26])
+    return list(dict.fromkeys(bad))
+
+
 def verify_combo(args: dict, state: dict = None) -> dict:
     """用真实 EDOPro 引擎验证一个展开：设局面 → 驱动操作 → 返回引擎日志与最终 LP。
     mode=auto（默认）：自动选第一个合法动作推进（跳过"结束回合"直到无其它选项），
@@ -524,10 +570,26 @@ def verify_combo(args: dict, state: dict = None) -> dict:
     if not isinstance(actions, list):
         actions = [actions]
     mode = (args.get('mode') or 'auto').strip()
-    # 计数按用途隔离：争议验证 3 次 + 闭环验证 1 次，互不挤占。
+    # 计数按用途隔离：争议验证 3 次 + 闭环验证 2 次，互不挤占。
     # team 模式下用各自 state 计数（并发隔离），单 agent 退回全局计数。
     counter = state if state is not None else _ENGINE_CALLS
     purpose = (args.get('purpose') or 'dispute').strip()
+    if purpose == 'claim':
+        # 卡组校验：p1 的卡必须来自原卡组或 added_cards 声明的替换卡，
+        # 防止塞卡组外的牌伪造「FTK 成立但需调整卡组」结论（hand-place 变体）
+        extra_ids = set()
+        for c in (args.get('added_cards') or []):
+            try:
+                extra_ids.add(int(c))
+            except (TypeError, ValueError):
+                pass
+        bad = _claim_setup_check(setup, extra_ids)
+        if bad:
+            return {'ok': False,
+                    'error': ('claim 验证的 setup 里有卡组外的卡：' + '、'.join(bad[:6]) +
+                             '。p1 的卡必须来自原卡组，或通过 added_cards 声明的替换卡'
+                             '（FTK 缺口闭合的「加 X 去 Y」方案里列出的卡）。'
+                             '请修正 setup 后重试，或把替换卡列进 added_cards。')}
     field = 'claim_calls' if purpose == 'claim' else 'engine_calls'
     cap = 2 if purpose == 'claim' else 3
     if int(counter.get(field, 0)) >= cap:
@@ -753,7 +815,10 @@ AI_TOOLS = [{
                 'mode': {'type': 'string', 'description': 'auto=自动推进（默认，推荐）/ manual=按 actions 逐步'},
                 'actions': {'type': 'array', 'description': 'manual 模式的操作序列，每项是一个 choice（数字或数组）'},
                 'max_steps': {'type': 'integer', 'description': 'auto 模式最多推进多少步，默认 40'},
-                'purpose': {'type': 'string', 'description': 'dispute=验证争议点（默认，3次额度）/ claim=闭环验证自己的FTK方案（独立1次额度）'},
+                'purpose': {'type': 'string', 'description': 'dispute=验证争议点（默认，3次额度）/ claim=闭环验证自己的FTK方案（独立2次额度）'},
+                'added_cards': {'type': 'array', 'items': {'type': 'integer'},
+                               'description': '仅 claim 模式：本方案「加 X 去 Y」里新增的卡 id 列表。'
+                               'claim 验证时 p1 的卡必须来自原卡组或这个列表，否则会被拒绝（防塞卡组外的牌伪造结论）'},
             },
             'required': ['setup'],
         },
@@ -862,6 +927,8 @@ AI_SYSTEM_PROMPT = """你是游戏王（Yu-Gi-Oh!）FTK / 展开流程分析专�
 
 按下面步骤输出，不要跳步：
 
+**执行顺序**：0 → 0.5 → 1 → 1b → 1c → 1d → 1e → 1e2 → **1f（缺口闭合，判「不成立」前必做）** → 2 → 2.5 → 3 → 4 → 5 → 6。（1f 虽编号在 1d/1e 之后，但它是「不成立」判定前的最后一道关：1d/1e 验证的是原卡组链，1f 验证的是补卡后的链。）
+
 ## 0. 先校验流程（必做，最优先）
 逐条核对画布连线在规则上是否成立。例如「通常怪兽 --[检索]--> 魔法卡」不成立，「素材需要 2 张同名卡但画布上只 1 张」不成立，先攻第一回合**没有战斗阶段**所以靠战斗伤害不可能先攻一回合杀。**发现错误就直接指出并要求改正**，不要默认画布是对的。
 
@@ -907,7 +974,7 @@ FTK 若靠多次触发（如银河波动每次超量 500），**必须用 search
 **血泪教训：模型算出「差 500」就收手说 FTK 不成立，但差 500 = 差 1 次超量触发，补 1 张卡就能闭合——这不是「不成立」，是「还差一步优化」。** 判不成立前必须走完下面四步，把缺口逼到真正无法闭合才算数：
 - **① 量化缺口**：写清「差多少伤害 / 差几次触发 / 差哪张卡」。例如「条件上限 7500，差 500 = 差 1 次银河波动触发（500/次）」。缺口是数字，不是「好像不够」。
 - **② 反向搜补缺口的卡（严格限量，别刷屏）**：按缺口类型**逐个调用** `search_mechanism`（**每次只传一个 pattern——pattern 是固定词表不是正则，写 `'A'|'B'` 会查不到**）：`'补素材'`、`'重叠超量'`、`'给与伤害'`、`'伤害倍增'`、`'特殊胜利'`，都 `scope='all'` 搜**全卡库**（不限于当前卡组），**最多 3 次 search_mechanism + 2 次 get_card**，找能补这一次触发/这 500 伤害的卡。特别注意效果栏里「从卡组特召**或作为超量素材**」「取除素材→特召 X 星怪兽」「也能在 X 阶上重叠」这类能补素材/白嫖次数的句子——这类卡才是真缺口解。搜到 1~2 个高相关候选就**立刻停手进入③**，不许 `search_cards` 反复查同类卡（实测模型曾连查 20 次仍不去引擎验证，浪费 27 分钟）。
-- **③ 构造加卡后的链并引擎验证（最高优先级，别被搜卡挤掉）**：**先把引擎验证跑掉，再考虑补搜**。把补卡塞进卡组的替换方案写清（加谁、去掉谁、废件 ±N），然后把**加卡后的关键局面**摆进 `verify_combo(purpose='claim', setup 里对方 LP=8000, mode='auto')` 实跑——**只有引擎真把 8000 打到 0 才算缺口闭合成功**。注意 claim 额度有 2 次，第一次失败可调素材再试一次。**这是 1f 的终点动作，做完就收尾。**
+- **③ 构造加卡后的链并引擎验证（最高优先级，别被搜卡挤掉）**：**先把引擎验证跑掉，再考虑补搜**。把补卡塞进卡组的替换方案写清（加谁、去掉谁、废件 ±N），然后把**加卡后的关键局面**摆进 `verify_combo(purpose='claim', setup 里对方 LP=8000, mode='auto', added_cards=[替换方案里新增卡的 id])` 实跑——**只有引擎真把 8000 打到 0 才算缺口闭合成功**。p1 里的卡必须来自原卡组或 added_cards 声明的替换卡，否则会被工具拒绝。注意 claim 额度有 2 次，第一次失败可调素材再试一次。**这是 1f 的终点动作，做完就收尾。**
     - **方案自检三问（提任何加卡/替换方案前逐条过，不过就不许提）**：
       ① **真能达成目标吗**——读原文确认这张卡有给与伤害/触发胜利的效果，不是想当然（实测教训：辉光帝 40390147 只特召银河眼光子龙、**不给任何伤害**，被误当成补 500 的卡）；
       ② **素材可得性**——新卡的超量/召唤素材要求（如「光子4星×2」）必须在**原卡组里有足额且可用的来源**：查卡组清单数有几张合规素材、它们在此卡组里能否用（如「对方攻击宣言时才能特召」的卡先攻用不了）；**为让新卡生效而不得不额外塞进卡组的素材卡，全部算新增废件**（非光子卡组塞 2 张光子4星 = +2 废件）；
