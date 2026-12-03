@@ -442,6 +442,7 @@ def ai_search_mechanism(args: dict) -> dict:
 YGO_MCP_URL = os.environ.get('YGO_MCP_URL', 'http://127.0.0.1:8765/ygolocal2026/mcp')
 _ENGINE_TIMEOUT = 60  # 单步 choose 的墙钟上限（秒）
 _ENGINE_CALLS = {'n': 0}   # 兼容单 agent；team 模式改用 state 内的独立计数，防并发共享
+_GET_CARD_SEEN = {'n': 0}  # get_card 硬预算计数：deck_brief 已给全卡组原文，超过 6 次直接拒绝，逼模型停止逐张重读
 
 
 def _mcp_call(tool: str, arguments: dict, timeout: int = _ENGINE_TIMEOUT) -> str:
@@ -981,8 +982,8 @@ FTK 若靠多次触发（如银河波动每次超量 500），**必须用 search
 硬性要求：
 - **必须先用 search_cards / get_card 查证再下结论**，不要凭记忆臆造卡名、id、效果或数值。
 - 画布上已有的卡不用重复检索，直接用已给数据；要找替代者时用 expand_related 或 search_cards。
-- 查卡要精打细算：优先 expand_related 一次拿到一批相关卡，get_card 只用于确认关键争议卡。**额度边界**：第 0 步「逐张读懂卡组卡」读原文属于必做基础核查，不受争议确认的限制；**分析阶段（第 0~1e 步）总查卡不超过 20 次**，**1f 缺口闭合阶段额外给 8 次额度**（用 scope='all' 搜补缺口卡）。够用就立刻进入第 6 步提交画布，别无限验证。
-- **全流程轮次预算**：工具调用总数不超过 30 轮。超预算时按现有证据给结论，未验证项明确标注「未验证」，不许为了凑验证无限循环。
+- 查卡预算分配（硬边界，超了就按现有证据收尾）：**第 0 步 deck_brief 1 次**（拿到全卡组原文，不再逐张读）；**get_card ≤6 次**（只用于核对 deck_brief 没覆盖的细节、争议卡、重叠例外句）；**search_mechanism/search_cards 分析阶段 ≤8 次、1f 缺口闭合额外 ≤8 次**（每次只传一个 pattern）；**verify_combo/search_ftk 是必做环节，要给它们预留轮次**——宁可少查两张卡，也要跑完引擎验证再收尾。
+- **全流程工具调用 ≤30 轮**：deck_brief(1) + get_card(≤6) + 检索(≤16) + 引擎验证(≤4) + propose_canvas(1)，加起来超 30 就在未验证项标注「未验证」后收尾，不许为了凑验证无限循环，也不许跳过引擎验证直接下结论。
 - 引用卡片一律写「卡名（id）」。
 - 不确定就明说不确定，不要编造。
 - 简体中文，结构化分点，避免空泛套话。
@@ -1472,7 +1473,15 @@ def ai_tool_loop(cfg: dict, messages: list, prog, max_rounds: int,
             if name == 'search_cards':
                 result = ai_search_cards(args)
             elif name == 'get_card':
-                result = ai_get_card(args)
+                # 硬预算：deck_brief 已给全卡组原文，get_card 只用于核对少量争议点。
+                # 软提示词不管用时用这个硬上限逼模型停止逐张重读（实测模型会连读 29 次）。
+                _GET_CARD_SEEN['n'] += 1
+                if _GET_CARD_SEEN['n'] > 6:
+                    result = {'error': (f'get_card 已达 6 次上限——deck_brief 已返回全卡组完整效果原文，'
+                                       '不要再逐张重读同一批卡。请停止查卡，直接进入引擎验证（verify_combo/search_ftk）'
+                                       '与 propose_canvas 交付画布。')}
+                else:
+                    result = ai_get_card(args)
             elif name == 'deck_brief':
                 result = ai_deck_brief(args)
             elif name == 'expand_related':
@@ -1757,6 +1766,7 @@ def ai_analyze(payload: dict, progress=None) -> dict:
 
     cfg = ai_load_config()
     _ENGINE_CALLS['n'] = 0   # 每次分析重置引擎验证次数
+    _GET_CARD_SEEN['n'] = 0  # 每次分析重置 get_card 硬预算计数
     if not cfg.get('api_key') or not cfg.get('base_url'):
         return {'ok': False, 'error': '未配置大模型：请先在展开工具栏点「⚙ 模型」填写 base_url / model / api_key'}
 
