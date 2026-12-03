@@ -1460,7 +1460,10 @@ def ai_tool_loop(cfg: dict, messages: list, prog, max_rounds: int,
             # 完成度兜底：流程要求引擎验证 + propose_canvas 交付，跳过任何一步都强制提醒
             # （实测模型会编造「工具不存在」借口跳过交付步，提示词软约束不管用，用这条硬提醒堵）
             done_tools = {t.get('tool') for t in trace}
-            missed = [t for t in ('verify_combo', 'search_ftk', 'propose_canvas') if t not in done_tools]
+            # 引擎验证二选一（verify_combo 或 search_ftk 都算），propose_canvas 必做
+            missed = [] if ('verify_combo' in done_tools or 'search_ftk' in done_tools) else ['引擎验证(verify_combo/search_ftk)']
+            if 'propose_canvas' not in done_tools:
+                missed.append('propose_canvas')
             if missed and not calls and not completion_reminded:
                 completion_reminded = True
                 prog(step=f'{tag}流程未完成（缺 {"、".join(missed)}），强制补做提醒', tools=len(trace))
