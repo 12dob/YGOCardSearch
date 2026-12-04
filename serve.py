@@ -1572,6 +1572,28 @@ def ai_tool_loop(cfg: dict, messages: list, prog, max_rounds: int,
                     '（两次提醒后模型仍未调用）。以上文字结论请以引擎验证 trace 为准，'
                     '画布修正未交付。')
                 prog(step=f'{tag}两次提醒后仍跳过画布交付，带警告返回', tools=len(trace))
+            # 文字一致性守卫：引擎证据说没 FTK，但文字结论说成立 → 追加警告
+            eng_ftk = None
+            for t in trace:
+                if t.get('tool') in ('verify_combo', 'search_ftk'):
+                    if t.get('ftk') is not None:
+                        eng_ftk = t['ftk']
+                        bd = t.get('best_damage') or t.get('total_damage')
+                        if bd is not None:
+                            eng_ftk = bool(bd >= 8000)
+                        break
+            if eng_ftk is False and content:
+                for kw in ('FTK 成立', 'ftk成立', '可以FTK', '一回合击杀', '先攻一回合.*成立'):
+                    import re as _re
+                    if _re.search(kw, content):
+                        content += (
+                            '\n\n⚠️ [一致性警告] 引擎验证结果显示 **未达到 FTK**'
+                            '（best_damage < 8000 或 hit_ftk=false），但你的文字结论声称 FTK 成立。'
+                            '请复核：要么引擎局面摆得不对（换素材/换底座重验），'
+                            '要么文字结论需要修正为「不成立」或「需调整卡组」。'
+                        )
+                        prog(step=f'{tag}文字与引擎证据矛盾，已追加警告', tools=len(trace))
+                        break
             prog(step=f'{tag}生成结论', tools=len(trace))
             return {'ok': True, 'content': content, 'trace': trace,
                     'canvas': proposed, 'usage': resp.get('usage'), 'models': used}
@@ -1628,8 +1650,15 @@ def ai_tool_loop(cfg: dict, messages: list, prog, max_rounds: int,
             if name == 'verify_combo':
                 tr['damage'] = result.get('damage_events')
                 tr['verify_ok'] = result.get('ok')
+                tr['total_damage'] = result.get('total_damage')
+                tr['opponent_lp'] = result.get('opponent_lp')
+                tr['ftk'] = result.get('ftk')
                 if result.get('error'):
                     tr['error'] = result['error'][:120]
+            elif name == 'search_ftk':
+                tr['hit_ftk'] = result.get('hit_ftk')
+                tr['best_damage'] = result.get('best_damage')
+                tr['ftk'] = result.get('hit_ftk')
             trace.append(tr)
             if state is not None:
                 state['step'] = f'查卡中：{name}'
