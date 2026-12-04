@@ -512,9 +512,10 @@ def _normalize_setup(setup: dict) -> dict:
     return out
 
 
-def _claim_setup_check(setup: dict, extra_ids: set) -> list:
-    """claim 模式卡组校验：p1（被验证的调整后卡组）里出现的卡必须来自原卡组或声明的替换卡。
-    防止模型往 setup 里塞卡组外的牌伪造「FTK 成立但需调整卡组」结论（hand-place 变体）。
+def _claim_setup_check(setup: dict, extra_ids: set | None = None) -> list:
+    """卡组校验：p1 里出现的卡必须来自原卡组（extra_ids=None 严格模式，用于 search_ftk
+    验证原卡组 FTK），或来自原卡组 + 声明的替换卡（claim 模式）。
+    防止模型塞卡组外的牌伪造结论（hand-place 变体）。
     p2（对方）不受限；_AI_DECK_IDS 为空（未加载卡组）时跳过校验。"""
     if not _AI_DECK_IDS:
         return []
@@ -545,7 +546,7 @@ def _claim_setup_check(setup: dict, extra_ids: set) -> list:
             cid = resolve(card)
             if cid is None:
                 continue
-            if cid not in _AI_DECK_IDS and cid not in extra_ids:
+            if cid not in _AI_DECK_IDS and (extra_ids is None or cid not in extra_ids):
                 bad.append(str(card)[:30])
             # materials 也要查（超量底座素材常单独摆）
         # 嵌套 materials
@@ -553,7 +554,7 @@ def _claim_setup_check(setup: dict, extra_ids: set) -> list:
             if isinstance(it, dict):
                 for m in (it.get('materials') or []):
                     cid = resolve(m if isinstance(m, str) else (m or {}).get('card'))
-                    if cid is not None and cid not in _AI_DECK_IDS and cid not in extra_ids:
+                    if cid is not None and cid not in _AI_DECK_IDS and (extra_ids is None or cid not in extra_ids):
                         bad.append('素材:' + str(m)[:26])
     return list(dict.fromkeys(bad))
 
@@ -659,6 +660,14 @@ def ai_search_ftk(args: dict) -> dict:
     setup = args.get('setup')
     if not isinstance(setup, dict):
         return {'error': '缺少 setup（局面）'}
+    # 卡组校验（严格）：search_ftk 验证的是**原卡组**能否 FTK，p1 的卡必须全部来自卡组，
+    # 防止模型塞卡组外的牌「证明」一条需要卡组外卡的链（伪造第一档结论「FTK 成立」）
+    bad = _claim_setup_check(setup, None)
+    if bad:
+        return {'ok': False,
+                'error': ('search_ftk 的 setup 里有卡组外的卡：' + '、'.join(bad[:6]) +
+                         '。它验证的是原卡组能否 FTK，p1 的卡必须全部来自当前卡组。'
+                         '若你在验证「加卡后的链」，请改用 verify_combo(purpose=claim, added_cards=[...])。')}
     max_nodes = max(200, min(int(args.get('max_nodes') or 3000), 8000))
     time_limit = max(5, min(int(args.get('time_limit') or 60), 90))
     tmp = HERE / 'data' / '_ai_search_ftk_setup.json'
@@ -999,7 +1008,7 @@ FTK 若靠多次触发（如银河波动每次超量 500），**必须用 search
 
 ## 1e2. 自动搜索 FTK 链（推不出具体操作序列时用）
 如果你推理出「某套起手/局面应该能 FTK」但不确定**具体操作顺序**，用 `search_ftk` 让引擎 DFS 自动穷举：它只搜先攻 Main Phase 1（战斗伤害不算），返回 `hit_ftk / best_damage / solution`（成功的完整操作序列）。
-- 把你推理出的候选局面摆好（关键卡 + 所有可能用到的超量件放 extra_deck），`search_ftk(setup, max_nodes=3000)`。
+- 把你推理出的候选局面摆好（关键卡 + 所有可能用到的超量件放 extra_deck），`search_ftk(setup, max_nodes=3000)`。**p1 的卡必须全部来自当前卡组——search_ftk 只验证原卡组能否 FTK，塞卡组外的卡会被工具拒绝**；要验证加卡后的链请改用 verify_combo(purpose='claim', added_cards=[...])。
 - `hit_ftk:true` 且给了 solution → 把这条链写进画布和结论（这是引擎铁证）。
 - `hit_ftk:false` 但 `best_damage` 高 → 说明局面接近，调整摆放（加素材件/换底座）再搜一次（限 2 次）。
 - 它比 `verify_combo` 强在**自动找序列**——verify_combo 要你给操作，search_ftk 自己找。
