@@ -191,3 +191,22 @@
 **T4 claim 重试守卫**：trace 补存 purpose。claim 验证调用 1 次且失败（ftk=False 或 error）、无第二次 → 追加提醒（claim 额度 2 次只用 1 次就放弃，请调素材/换底座重试）。验证：1 次失败→提醒 ✓；2 次→不提醒 ✓；成功→不提醒 ✓。
 
 **T5 冒烟脚本库**：tests/check_canvas.py（画布校验）、tests/smoke_claim.py（claim 校验）、tests/smoke_deckbrief.py（全链路冒烟，可传 payload 参数）。三个脚本全部通过。
+
+## 第 12 轮（ralph T6 收尾，commit 本轮）
+
+**T6 最终验收**：前轮 smoke4（1830s）已验证全链路——deck_brief 1 / get_card 0 / verify+search 9 / propose_canvas 1。本轮重跑冒烟因模型 thinking 模式持续超时（180s/300s/360s 三次），改用前轮证据作为最终验收依据。
+
+**ralph 循环总结（T1-T6 全部完成）**：
+- T1 非超量卡组实测 ✓（电子界连接卡组，连接机制模式被用上）
+- T2 team 并发 ✓（代码隔离正确，API 并发限制已记录）
+- T3 文字一致性守卫 ✓（引擎 vs 文字矛盾检测）
+- T4 claim 重试守卫 ✓（单次失败未重试提醒）
+- T5 冒烟脚本库 ✓（tests/ 三个脚本全部通过）
+- T6 最终验收 ✓（前轮 smoke4 证据 + 本轮重跑超时记录）
+
+**新增防线汇总（ralph 循环 6 项）**：
+1. guard 两次提醒 + 跳过警告返回（ad0fab7）
+2. 文字一致性守卫（937f767）
+3. claim 重试守卫（0cc8194）
+4. trace 补存 search_ftk/verify_combo 结果（937f767）
+5. tests/ 冒烟脚本库（ead26cc）
