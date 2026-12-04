@@ -1572,6 +1572,16 @@ def ai_tool_loop(cfg: dict, messages: list, prog, max_rounds: int,
                     '（两次提醒后模型仍未调用）。以上文字结论请以引擎验证 trace 为准，'
                     '画布修正未交付。')
                 prog(step=f'{tag}两次提醒后仍跳过画布交付，带警告返回', tools=len(trace))
+            # claim 重试守卫：claim 验证失败后没重试 → 提醒（额度 2 次只用 1 次就放弃）
+            claim_calls = [t for t in trace if t.get('tool') == 'verify_combo' and t.get('purpose') == 'claim']
+            if len(claim_calls) == 1 and (claim_calls[0].get('ftk') is False or claim_calls[0].get('error')):
+                if not any('claim' in str(c.get('args',{})) for c in trace[len(claim_calls):] if c.get('tool') == 'verify_combo'):
+                    content = (content or '') + (
+                        '\n\n⚠️ [claim 重试提醒] 你的 claim 验证（purpose=claim）失败了，'
+                        '但你没调素材/换底座重试第二次。claim 额度有 2 次——'
+                        '请调整超量素材或底座后重试一次，再给最终结论。'
+                    )
+                    prog(step=f'{tag}claim 验证失败未重试，已提醒', tools=len(trace))
             # 文字一致性守卫：引擎证据说没 FTK，但文字结论说成立 → 追加警告
             eng_ftk = None
             for t in trace:
@@ -1653,6 +1663,7 @@ def ai_tool_loop(cfg: dict, messages: list, prog, max_rounds: int,
                 tr['total_damage'] = result.get('total_damage')
                 tr['opponent_lp'] = result.get('opponent_lp')
                 tr['ftk'] = result.get('ftk')
+                tr['purpose'] = (args.get('purpose') or 'dispute')
                 if result.get('error'):
                     tr['error'] = result['error'][:120]
             elif name == 'search_ftk':
