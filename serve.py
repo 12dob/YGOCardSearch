@@ -1503,7 +1503,7 @@ def ai_tool_loop(cfg: dict, messages: list, prog, max_rounds: int,
     used = []
     t0 = time.time()
     empty_turns = 0               # reasoning 模型有时只输出思考、无文字无工具，需追问而非当成功
-    completion_reminded = False     # 完成度兜底只提醒一次，避免无限循环
+    completion_reminded = 0          # 完成度兜底提醒计数（最多 2 次，仍跳过则带警告返回）
     budget = int(cfg.get('budget_sec') or 0)
     tool_cap = int(cfg.get('max_tools') or 30)   # 防止两个 agent 合计 50+ 次查卡拖满 deadline
     for rnd in range(max_rounds):
@@ -1556,8 +1556,8 @@ def ai_tool_loop(cfg: dict, messages: list, prog, max_rounds: int,
             missed = [] if ('verify_combo' in done_tools or 'search_ftk' in done_tools) else ['引擎验证(verify_combo/search_ftk)']
             if 'propose_canvas' not in done_tools:
                 missed.append('propose_canvas')
-            if missed and not calls and not completion_reminded:
-                completion_reminded = True
+            if missed and not calls and completion_reminded < 2:
+                completion_reminded += 1
                 prog(step=f'{tag}流程未完成（缺 {"、".join(missed)}），强制补做提醒', tools=len(trace))
                 messages.append({'role': 'user', 'content':
                     f'⚠️ 你还没调用 {"、".join(missed)}——流程未完成。'
@@ -1565,6 +1565,13 @@ def ai_tool_loop(cfg: dict, messages: list, prog, max_rounds: int,
                     '现在补做这两步（哪怕验证失败也要给出 best_damage 证据），然后输出最终文字结论。'})
                 empty_turns = 0
                 continue
+            if missed and completion_reminded >= 2:
+                # 两次提醒后仍跳过 propose_canvas：带警告返回，调用方（前端/用户）知道画布未交付
+                content = (content or '') + (
+                    '\n\n⚠️ [系统提示] 流程未完成：propose_canvas 画布交付被跳过'
+                    '（两次提醒后模型仍未调用）。以上文字结论请以引擎验证 trace 为准，'
+                    '画布修正未交付。')
+                prog(step=f'{tag}两次提醒后仍跳过画布交付，带警告返回', tools=len(trace))
             prog(step=f'{tag}生成结论', tools=len(trace))
             return {'ok': True, 'content': content, 'trace': trace,
                     'canvas': proposed, 'usage': resp.get('usage'), 'models': used}
