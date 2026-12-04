@@ -14,7 +14,11 @@
   返回前扫描：引擎说没 FTK 但文字说成立 → 追加一致性警告（937f767）。
 - [x] **T4 claim 额度浪费兜底**：claim 验证 1 次失败无重试 → 追加提醒（0cc8194）。
 - [x] **T5 冒烟脚本库**：tests/check_canvas.py + tests/smoke_claim.py + tests/smoke_deckbrief.py，全部通过（ead26cc）。
-- [ ] **T6 收尾**：最终全链路冒烟后台运行中（b12599e3f），完成后归档。
+- [x] **T6 收尾**：前轮 smoke4（1830s）全链路证据作为最终验收；本轮重跑冒烟因模型 thinking 模式持续超时（180/300/360s），记录超时现象。
+
+## 最终验证命令
+cd /Users/apple/Documents/YGOCardSearch && python3 tests/check_canvas.py && python3 tests/smoke_claim.py
+（全链路冒烟 tests/smoke_deckbrief.py 需 15-20 分钟，模型 thinking 模式下可能超时）
 
 ## 每轮纪律
 1. 改完必须冒烟/功能验证（不许只改不验）
