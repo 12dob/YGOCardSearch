@@ -183,3 +183,11 @@
 - **基础设施限制**：xing4.1-preview 不支持并发请求——两 agent 同时请求全部超时（A 查了 7 张后超时、B 首次请求就超时）。team 模式代码无缺陷，是模型 API 并发能力限制。已在代码注释写明「模型支持并行请求时两 agent 走同一渠道」，实测此模型不支持。
 
 **T3 文字分析守卫**（下一轮做）：引擎验证管链不管 prose——需检查模型文字结论与引擎证据是否矛盾。
+
+## 第 11 轮（ralph T3-T5，commit 937f767/0cc8194/ead26cc）
+
+**T3 文字一致性守卫**：trace 补存 search_ftk 结果（hit_ftk/best_damage）+ verify_combo 补存 total_damage/opponent_lp/ftk/purpose。返回前扫描：引擎证据说没 FTK（best_damage<8000 或 hit_ftk=false）但文字结论声称「FTK 成立」→ 追加一致性警告（请复核局面或修正结论）。逻辑验证：引擎 False+文字"FTK 成立"→警告 ✓；引擎 True→不警告 ✓。
+
+**T4 claim 重试守卫**：trace 补存 purpose。claim 验证调用 1 次且失败（ftk=False 或 error）、无第二次 → 追加提醒（claim 额度 2 次只用 1 次就放弃，请调素材/换底座重试）。验证：1 次失败→提醒 ✓；2 次→不提醒 ✓；成功→不提醒 ✓。
+
+**T5 冒烟脚本库**：tests/check_canvas.py（画布校验）、tests/smoke_claim.py（claim 校验）、tests/smoke_deckbrief.py（全链路冒烟，可传 payload 参数）。三个脚本全部通过。
