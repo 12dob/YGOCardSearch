@@ -1,0 +1,28 @@
+[package]
+name = "ygo-apk-reader"
+version = "0.1.0"
+edition = "2021"
+description = "Read YGO Mobile APK card data — cross-compiled for Android (aarch64/armv7) + desktop CLI"
+
+[lib]
+name = "ygo_apk_reader"
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "ygo-apk-reader"
+path = "src/main.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+flate2 = { version = "1", features = ["rust_backend"] }
+
+# SQLite 只在桌面端（Android 系统 SQLite 链接路径不同）
+[target.'cfg(not(target_os = "android"))'.dependencies]
+rusqlite = { version = "0.32", features = ["bundled"] }
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true

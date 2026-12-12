@@ -44,3 +44,4 @@ ocgcore/
 *.dylib
 *.bundle
 *.so
+rust-apk-reader/target/
