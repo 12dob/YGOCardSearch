@@ -4,6 +4,41 @@
    ============================================================ */
 'use strict';
 
+/* ---------------------------------------------------------- 触摸支持 */
+// 长按 → 右键菜单（手机长按等同桌面右键）
+// 用法：addLongPress(document.querySelector('#poolList'), 500)
+function addLongPress(el, delay = 500, moveTol = 10) {
+  if (!el || el.__longPressBound) return;
+  el.__longPressBound = true;
+  let timer = null, sx = 0, sy = 0, fired = false;
+  el.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch') return; // 桌面端 mouse 不用
+    sx = e.clientX; sy = e.clientY; fired = false;
+    timer = setTimeout(() => {
+      if (fired) return;
+      fired = true;
+      // 合成 contextmenu 事件
+      const rect = el.getBoundingClientRect();
+      const ev = new MouseEvent('contextmenu', {
+        bubbles: true, cancelable: true,
+        clientX: sx, clientY: sy,
+        button: 2, buttons: 2,
+      });
+      el.dispatchEvent(ev);
+      // 触觉反馈
+      if (navigator.vibrate) navigator.vibrate(15);
+    }, delay);
+  });
+  el.addEventListener('pointermove', (e) => {
+    if (!timer) return;
+    if (Math.hypot(e.clientX - sx, e.clientY - sy) > moveTol) {
+      clearTimeout(timer); timer = null;
+    }
+  });
+  el.addEventListener('pointerup', () => { clearTimeout(timer); timer = null; });
+  el.addEventListener('pointercancel', () => { clearTimeout(timer); timer = null; });
+}
+
 /* ---------------------------------------------------------- 列索引 */
 const I = {
   id: 0, name: 1, type: 2, atk: 3, dfn: 4, level: 5,
@@ -3198,6 +3233,7 @@ function bindDeckEditor() {
   });
 
   // 卡池右键菜单事件
+addLongPress($('#poolList'));
   $('#poolCtx').addEventListener('click', (e) => {
     const b = e.target.closest('[data-pc]');
     if (!b) return;
@@ -3228,6 +3264,7 @@ function bindDeckEditor() {
   }, true);
 
   // 卡组卡片：左键查看卡片（不直接改数量）；右键弹菜单
+addLongPress($('#deckZones'));
   $('#deckZones').addEventListener('click', (e) => {
     const it = e.target.closest('.dz-card');
     if (!it) return;
@@ -4174,7 +4211,7 @@ function applyCanvasZoom() {
     const fits = cw * z <= vw + 2;
     hint.textContent = `缩放 ${Math.round(z * 100)}% · `
       + (fits ? '已完整显示' : '内容超出屏幕，可拖动查看')
-      + ' · 滚轮缩放 · 双击空白重置 · 三击空白关闭';
+      + ' · 滚轮/双指缩放 · 长按右键菜单 · 双击空白重置 · 三击空白关闭';
   }
   return z;
 }
@@ -4301,6 +4338,8 @@ function bindCanvasMenu() {
       m.classList.remove('on');
     }, true);
   }
+  // 手机长按 → 右键菜单
+  addLongPress(vp);
 }
 
 /** 画布拖动平移（按住空白处拖） */
@@ -4316,26 +4355,82 @@ function bindCanvasPan() {
   cvOX = 0; cvOY = 0;
   setPanTransform();
 
+  // 触摸指针跟踪（单指平移 + 双指缩放）
+  const pointers = new Map(); // pointerId → {x, y}
+  let pinchStartDist = 0, pinchStartZoom = 1, pinchMidX = 0, pinchMidY = 0;
+
   vp.addEventListener('pointerdown', (e) => {
-    // 点在卡片或按钮上不平移
     if (e.target.closest('.card-panel, button')) return;
-    dragging = true;
-    sx = e.clientX; sy = e.clientY;
-    startOX = cvOX; startOY = cvOY;
-    vp.setPointerCapture(e.pointerId);
-    vp.classList.add('grabbing');
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 1) {
+      // 单指 → 平移
+      dragging = true;
+      sx = e.clientX; sy = e.clientY;
+      startOX = cvOX; startOY = cvOY;
+      vp.setPointerCapture(e.pointerId);
+      vp.classList.add('grabbing');
+    } else if (pointers.size === 2) {
+      // 双指 → 缩放（取消平移）
+      dragging = false;
+      vp.classList.remove('grabbing');
+      const pts = [...pointers.values()];
+      pinchStartDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      pinchStartZoom = zoomFactor;
+      pinchMidX = (pts[0].x + pts[1].x) / 2;
+      pinchMidY = (pts[0].y + pts[1].y) / 2;
+    }
   });
+
   vp.addEventListener('pointermove', (e) => {
-    if (!dragging) return;
-    cvOX = startOX + (e.clientX - sx);
-    cvOY = startOY + (e.clientY - sy);
-    setPanTransform();
+    if (!pointers.has(e.pointerId)) return;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (pointers.size >= 2) {
+      // 双指缩放
+      const pts = [...pointers.values()];
+      const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      if (pinchStartDist > 0) {
+        const ratio = dist / pinchStartDist;
+        zoomFactor = Math.max(0.2, Math.min(5, pinchStartZoom * ratio));
+        // 以双指中点为中心缩放
+        const before = canvas.getBoundingClientRect();
+        const zOld = canvas.__z || 1;
+        const ax = (pinchMidX - before.left) / zOld;
+        const ay = (pinchMidY - before.top) / zOld;
+        zoomFactor = Math.max(0.2, Math.min(5, pinchStartZoom * ratio));
+        const z = applyCanvasZoom() || 1;
+        const after = canvas.getBoundingClientRect();
+        cvOX += pinchMidX - (after.left + ax * z);
+        cvOY += pinchMidY - (after.top + ay * z);
+        setPanTransform();
+        drawLinesSoon();
+      }
+    } else if (dragging) {
+      // 单指平移
+      cvOX = startOX + (e.clientX - sx);
+      cvOY = startOY + (e.clientY - sy);
+      setPanTransform();
+    }
   });
+
   const up = (e) => {
-    if (!dragging) return;
-    dragging = false;
-    vp.classList.remove('grabbing');
-    try { vp.releasePointerCapture(e.pointerId); } catch (err) { }
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2) {
+      pinchStartDist = 0;
+    }
+    if (pointers.size === 0) {
+      if (dragging) {
+        dragging = false;
+        vp.classList.remove('grabbing');
+      }
+      try { vp.releasePointerCapture(e.pointerId); } catch (err) { }
+    } else if (pointers.size === 1) {
+      // 从双指变单指：重置平移起点
+      const p = [...pointers.values()][0];
+      dragging = true;
+      sx = p.x; sy = p.y;
+      startOX = cvOX; startOY = cvOY;
+    }
   };
   vp.addEventListener('pointerup', up);
   vp.addEventListener('pointercancel', up);

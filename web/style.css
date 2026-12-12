@@ -595,7 +595,7 @@ button.eff-mark:hover { color: #fff0bd; border-color: var(--gold); background: c
 .dk-actions { display: flex; align-items: center; gap: 5px; margin-left: auto; }
 .dk-actions .btn, .deck-head > .btn { min-height: 30px; padding: 0 8px; font-size: 10px; }
 .deck-body { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0,1fr) 310px; }
-.deck-zones { min-width: 0; min-height: 0; display: flex; gap: 10px; overflow: auto; padding: 10px; }
+.deck-zones { min-width: 0; min-height: 0; display: flex; gap: 10px; overflow: auto; padding: 10px; touch-action: manipulation; }
 .deck-col { flex: 1 1 0; min-width: 0; min-height: 0; display: grid; grid-template-rows: minmax(0,2fr) minmax(0,1fr) minmax(0,1fr); gap: 8px; }
 .deck-col + .deck-col { border-left: 1px solid var(--line); padding-left: 10px; }
 .deck-col-wrap { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
@@ -621,7 +621,7 @@ button.eff-mark:hover { color: #fff0bd; border-color: var(--gold); background: c
 .pool-head { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
 .pool-head #dkClose { flex: 0 0 auto; min-height: 34px; padding: 0 11px; font-weight: 700; color: #f0a196; border-color: #6a3a36; }
 .pool-head #dkClose:hover { color: #fff; border-color: #d06050; background: rgba(208,96,80,.16); }
-.pool-list { flex: 1 1 auto; min-height: 0; overflow: auto; border: 1px solid #2d343e; border-radius: 8px; background: #0d1117; }
+.pool-list { flex: 1 1 auto; min-height: 0; overflow: auto; border: 1px solid #2d343e; border-radius: 8px; background: #0d1117; touch-action: manipulation; }
 .pool-card { min-height: 56px; display: flex; align-items: center; gap: 9px; padding: 5px 8px; border-bottom: 1px solid rgba(255,255,255,.045); cursor: grab; user-select: none; }
 .pool-card:active { cursor: grabbing; }
 .pool-card::after { content: '⠿'; margin-left: auto; color: #6a727d; font-size: 13px; opacity: .5; }
