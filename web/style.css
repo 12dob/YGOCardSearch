@@ -1910,3 +1910,39 @@ body.negate #excludeBtn { color: #ff9189; border-color: color-mix(in srgb, var(-
 .upd-bar > i { display: block; height: 100%; width: 0; border-radius: 4px;
   background: linear-gradient(90deg, var(--gold), var(--gold-2)); transition: width .2s; }
 .upd-path { font-size: 10px; color: var(--txt-3); word-break: break-all; }
+
+/* 桌面布局切换按钮（仅窄屏显示） */
+.desktop-toggle { display: none; }
+.desktop-toggle.active { color: var(--gold-2); border-color: var(--gold); background: rgba(212,175,55,.12); }
+@media (max-width: 760px) {
+  .desktop-toggle { display: inline-flex; }
+}
+
+/* ===== 桌面布局模式（手机切换到宽屏布局）===== */
+body.desktop-layout { --head-h: 56px; }
+body.desktop-layout header {
+  height: var(--head-h) !important;
+  display: flex !important;
+  grid-template-columns: none !important;
+  grid-template-rows: none !important;
+}
+body.desktop-layout .side-toggle { display: inline-flex !important; }
+body.desktop-layout .brand { min-width: auto !important; }
+body.desktop-layout .brand .sub { display: inline !important; }
+body.desktop-layout .search-wrap { grid-column: auto !important; grid-row: auto !important; width: auto !important; }
+body.desktop-layout aside {
+  position: relative !important;
+  transform: none !important;
+  width: var(--rail-w) !important;
+  flex-basis: var(--rail-w) !important;
+  box-shadow: none !important;
+}
+body.desktop-layout .scrim.on { display: none !important; }
+body.desktop-layout .resizer { display: block !important; }
+body.desktop-layout .results { width: auto !important; }
+body.desktop-layout .deck-rail { position: relative !important; flex-basis: auto !important; width: auto !important; }
+body.desktop-layout .deck-rail:not(.collapsed) { flex-basis: auto !important; width: auto !important; }
+body.desktop-layout .canvas-viewport { align-items: center !important; justify-content: center !important; padding-top: 0 !important; }
+body.desktop-layout .compare-canvas { width: max-content !important; min-width: max-content !important; flex-direction: row !important; gap: 46px !important; padding: 54px 64px 90px !important; }
+body.desktop-layout .tree-center, body.desktop-layout .tree-branches { flex-basis: auto !important; width: auto !important; }
+body.desktop-layout .tree-branches { gap: 18px !important; padding-top: 22px !important; }

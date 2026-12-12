@@ -39,6 +39,30 @@ function addLongPress(el, delay = 500, moveTol = 10) {
   el.addEventListener('pointercancel', () => { clearTimeout(timer); timer = null; });
 }
 
+// 长按后拖动 = 滚动（手机无滚轮，长按+拖动模拟滚轮）
+// 用法：addLongPressScroll(document.querySelector('#poolList'))
+function addLongPressScroll(el, delay = 400) {
+  if (!el || el.__lpScrollBound) return;
+  el.__lpScrollBound = true;
+  let pressing = false, lastY = 0, timer = null;
+  el.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch') return;
+    pressing = false;
+    lastY = e.clientY;
+    timer = setTimeout(() => { pressing = true; if (navigator.vibrate) navigator.vibrate(10); }, delay);
+  });
+  el.addEventListener('pointermove', (e) => {
+    if (!pressing) return;
+    const dy = e.clientY - lastY;
+    lastY = e.clientY;
+    // 拖动方向 = 滚动方向（向下拖 = 向下滚）
+    el.scrollTop += dy;
+  });
+  const end = () => { pressing = false; clearTimeout(timer); };
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+}
+
 /* ---------------------------------------------------------- 列索引 */
 const I = {
   id: 0, name: 1, type: 2, atk: 3, dfn: 4, level: 5,
@@ -4174,6 +4198,10 @@ function renderModal() {
     drawCompareLines();
     bindCanvasPan();
     bindCanvasMenu();
+    // 手机长按拖动滚动（pool-list / deck-zones / results）
+    addLongPressScroll($('#poolList'));
+    addLongPressScroll($('#deckZones'));
+    addLongPressScroll(document.querySelector('.results'));
   });
 }
 
@@ -5171,6 +5199,23 @@ function bindEvents() {
     el.side.classList.toggle('open');
     $('.scrim').classList.toggle('on', el.side.classList.contains('open'));
   });
+
+  // 桌面布局切换（手机切换到宽屏布局）
+  const dtBtn = $('#desktopToggle');
+  if (dtBtn) {
+    const restoreDesktop = () => {
+      const saved = localStorage.getItem('ygo_desktop_layout');
+      if (saved === '1') document.body.classList.add('desktop-layout');
+    };
+    restoreDesktop();
+    dtBtn.addEventListener('click', () => {
+      const on = document.body.classList.toggle('desktop-layout');
+      localStorage.setItem('ygo_desktop_layout', on ? '1' : '0');
+      dtBtn.classList.toggle('active', on);
+      setTimeout(() => { zoomFactor = 1; applyCanvasZoom(); }, 50);
+    });
+    dtBtn.classList.toggle('active', document.body.classList.contains('desktop-layout'));
+  }
   $('.scrim')?.addEventListener('click', () => {
     el.side.classList.remove('open');
     $('.scrim').classList.remove('on');
