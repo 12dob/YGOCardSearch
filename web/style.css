@@ -593,9 +593,9 @@ button.eff-mark:hover { color: #fff0bd; border-color: var(--gold); background: c
 .dk-stats .ok { color: #82d9aa; border-color: rgba(92,184,128,.28); }
 .dk-stats .bad { color: #ff8b81; border-color: color-mix(in srgb, var(--gold-2) 35%, transparent); background: color-mix(in srgb, var(--gold-2) 8%, transparent); }
 .dk-actions { display: flex; align-items: center; gap: 5px; margin-left: auto; }
-.dk-actions .btn, .deck-head > .btn { min-height: 30px; padding: 0 8px; font-size: 10px; }
+.dk-actions .btn, .deck-head > .btn { min-height: 34px; padding: 0 8px; font-size: 10px; }
 .deck-body { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0,1fr) 310px; }
-.deck-zones { min-width: 0; min-height: 0; display: flex; gap: 10px; overflow: auto; padding: 10px; touch-action: manipulation; }
+.deck-zones { min-width: 0; min-height: 0; display: flex; gap: 10px; overflow: auto; padding: 10px; touch-action: manipulation; overscroll-behavior: contain; }
 .deck-col { flex: 1 1 0; min-width: 0; min-height: 0; display: grid; grid-template-rows: minmax(0,2fr) minmax(0,1fr) minmax(0,1fr); gap: 8px; }
 .deck-col + .deck-col { border-left: 1px solid var(--line); padding-left: 10px; }
 .deck-col-wrap { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
@@ -621,7 +621,7 @@ button.eff-mark:hover { color: #fff0bd; border-color: var(--gold); background: c
 .pool-head { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
 .pool-head #dkClose { flex: 0 0 auto; min-height: 34px; padding: 0 11px; font-weight: 700; color: #f0a196; border-color: #6a3a36; }
 .pool-head #dkClose:hover { color: #fff; border-color: #d06050; background: rgba(208,96,80,.16); }
-.pool-list { flex: 1 1 auto; min-height: 0; overflow: auto; border: 1px solid #2d343e; border-radius: 8px; background: #0d1117; touch-action: manipulation; }
+.pool-list { flex: 1 1 auto; min-height: 0; overflow: auto; border: 1px solid #2d343e; border-radius: 8px; background: #0d1117; touch-action: manipulation; overscroll-behavior: contain; }
 .pool-card { min-height: 56px; display: flex; align-items: center; gap: 9px; padding: 5px 8px; border-bottom: 1px solid rgba(255,255,255,.045); cursor: grab; user-select: none; }
 .pool-card:active { cursor: grabbing; }
 .pool-card::after { content: '⠿'; margin-left: auto; color: #6a727d; font-size: 13px; opacity: .5; }
@@ -708,18 +708,18 @@ body.negate #excludeBtn { color: #ff9189; border-color: color-mix(in srgb, var(-
 /* 手机与窄屏 */
 @media (max-width: 760px) {
   :root { --head-h: 104px; --cell-w: 142px; --rail-w: 44px; }
-  body { font-size: 12px; }
+  body { font-size: 12px; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
   header { height: var(--head-h); display: grid; grid-template-columns: 36px minmax(0,1fr) auto; grid-template-rows: 39px 48px; gap: 4px 7px; padding: 5px 8px 7px; }
   .side-toggle { display: inline-flex; grid-column: 1; grid-row: 1; width: 34px; min-height: 32px; }
   .brand { grid-column: 2; grid-row: 1; min-width: 0; gap: 5px; font-size: 13px; }
   .brand .mark { font-size: 17px; }
   .hdr-right { grid-column: 3; grid-row: 1; gap: 4px; }
-  .hdr-right .btn { min-height: 30px; padding: 0 7px; font-size: 10px; }
+  .hdr-right .btn { min-height: 38px; padding: 0 8px; font-size: 10px; }
   .search-wrap { grid-column: 1 / -1; grid-row: 2; width: 100%; min-width: 0; }
   .search-box { min-height: 39px; width: 100%; gap: 4px; padding: 3px 5px 3px 8px; }
   .search-box input[type="search"] { font-size: 12px; }
   .smode { gap: 0; }
-  .smode button { min-height: 22px; padding: 0 4px; font-size: 9px; }
+  .smode button { min-height: 36px; padding: 0 8px; font-size: 10px; }
   main { height: calc(100dvh - var(--head-h)); }
   aside { position: fixed; z-index: 40; top: var(--head-h); bottom: 0; left: 0; width: min(300px, 84vw); flex-basis: auto; transform: translateX(-102%); box-shadow: 12px 0 32px rgba(0,0,0,.45); }
   aside.open { transform: translateX(0); }
@@ -730,22 +730,22 @@ body.negate #excludeBtn { color: #ff9189; border-color: color-mix(in srgb, var(-
   .count { font-size: 10px; }
   .count b { font-size: 13px; }
   .sortsel { max-width: 118px; height: 27px; font-size: 10px; }
-  .result-bar > .btn { min-height: 27px; padding: 0 6px; font-size: 9px; }
+  .result-bar > .btn { min-height: 36px; padding: 0 8px; font-size: 10px; }
   .active-chips { max-width: 32vw; }
   .card { padding: 2px; }
   .thumb { height: calc(var(--cell-w) * 1.45); }
   .cname { height: 26px; margin-top: 3px; font-size: 10px; }
   .stars { min-height: 16px; }
-  .cinfo { min-height: 15px; font-size: 8px; }
+  .cinfo { min-height: 16px; font-size: 10px; }
   .deck-rail { position: relative; flex-basis: 40px; width: 40px; }
   .deck-rail:not(.collapsed) { flex-basis: min(170px, 40vw); width: min(170px, 40vw); }
   .deck-rail .rail-head { min-height: 42px; padding: 0 5px; }
   .deck-rail.collapsed .rail-title, .deck-rail.collapsed .rail-list, .deck-rail.collapsed .rail-new { display: none; }
-  .rail-title { font-size: 10px; }
+  .rail-title { font-size: 11px; }
   .rail-list { padding: 5px; }
-  .rail-deck { padding: 7px 5px; }
-  .rd-name { font-size: 9px; }
-  .rail-new { margin: 0 4px 6px; font-size: 9px; }
+  .rail-deck { padding: 8px 6px; }
+  .rd-name { font-size: 10px; }
+  .rail-new { margin: 0 4px 6px; font-size: 10px; }
   .canvas-viewport { align-items: flex-start; justify-content: flex-start; padding-top: 46px; }
   .compare-canvas { width: calc(100vw - 24px); min-width: 0; flex-direction: column; gap: 15px; padding: 10px 12px 70px; }
   .tree-center, .tree-branches { flex-basis: auto; width: calc(100vw - 48px); }
@@ -754,13 +754,13 @@ body.negate #excludeBtn { color: #ff9189; border-color: color-mix(in srgb, var(-
   .modal-grid { grid-template-columns: minmax(92px, 30%) minmax(0,1fr); gap: 10px; }
   .modal-img { width: 100%; }
   .modal-body h2 { font-size: 15px; }
-  .modal-sub { gap: 4px; margin-bottom: 7px; font-size: 9px; }
+  .modal-sub { gap: 4px; margin-bottom: 7px; font-size: 10px; }
   .effects { gap: 4px; }
   .eff-row { grid-template-columns: 27px minmax(0,1fr); gap: 5px; padding: 5px; }
-  .eff-mark { width: 25px; min-height: 23px; font-size: 10px; }
+  .eff-mark { width: 32px; min-height: 32px; font-size: 11px; }
   .desc { font-size: 11px; line-height: 1.65; }
   .modal-actions { gap: 4px; margin-top: 7px; padding-top: 7px; }
-  .modal-actions .btn { min-height: 26px; padding: 0 6px; font-size: 9px; }
+  .modal-actions .btn { min-height: 36px; padding: 0 10px; font-size: 11px; }
   .tree-group { padding: 0; flex-direction: column; gap: 10px; }
   .tg-box, .tg-children .tg-box { flex-basis: auto; width: 100%; padding: 9px; }
   .tg-children { flex: 1 1 auto; width: 100%; gap: 10px; }
@@ -778,13 +778,13 @@ body.negate #excludeBtn { color: #ff9189; border-color: color-mix(in srgb, var(-
   .dk-name { width: min(44vw,180px); height: 30px; }
   .dk-stats { order: 3; width: 100%; }
   .dk-actions { flex: 1 1 100%; order: 4; margin: 0; overflow-x: auto; }
-  .dk-actions .btn { min-height: 27px; }
+  .dk-actions .btn { min-height: 36px; }
   .deck-body { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr) 34%; }
   .deck-zones { gap: 4px; padding: 5px; }
   .deck-col { grid-template-rows: minmax(0,1.6fr) minmax(0,1fr) minmax(0,1fr); gap: 4px; }
-  .zone-h { min-height: 29px; padding: 0 5px; font-size: 9px; }
-  .zone-cards { grid-template-columns: repeat(auto-fill,minmax(42px,1fr)); gap: 4px; padding: 5px; }
-  .zone[data-zone="extra"] .zone-cards, .zone[data-zone="side"] .zone-cards { grid-template-columns: repeat(auto-fill,minmax(38px,1fr)); }
+  .zone-h { min-height: 36px; padding: 0 8px; font-size: 10px; }
+  .zone-cards { grid-template-columns: repeat(auto-fill,minmax(48px,1fr)); gap: 5px; padding: 6px; }
+  .zone[data-zone="extra"] .zone-cards, .zone[data-zone="side"] .zone-cards { grid-template-columns: repeat(auto-fill,minmax(44px,1fr)); }
   .deck-pool { border-top: 1px solid var(--line); border-left: 0; padding: 6px; }
   #poolQ { height: 29px; margin-bottom: 5px; }
   .pool-card { min-height: 46px; }

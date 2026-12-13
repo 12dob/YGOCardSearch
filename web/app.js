@@ -16,6 +16,8 @@ function addLongPress(el, delay = 500, moveTol = 10) {
     sx = e.clientX; sy = e.clientY; fired = false;
     timer = setTimeout(() => {
       if (fired) return;
+      // 如果长按滚动已激活，跳过 contextmenu（避免冲突）
+      if (el.__lpScrollActive) { fired = true; return; }
       fired = true;
       // 合成 contextmenu 事件
       const rect = el.getBoundingClientRect();
@@ -41,6 +43,7 @@ function addLongPress(el, delay = 500, moveTol = 10) {
 
 // 长按后拖动 = 滚动（手机无滚轮，长按+拖动模拟滚轮）
 // 用法：addLongPressScroll(document.querySelector('#poolList'))
+// 激活后 el.__lpScrollActive = true，addLongPress 检查此标记跳过 contextmenu（避免冲突）
 function addLongPressScroll(el, delay = 400) {
   if (!el || el.__lpScrollBound) return;
   el.__lpScrollBound = true;
@@ -49,16 +52,19 @@ function addLongPressScroll(el, delay = 400) {
     if (e.pointerType !== 'touch') return;
     pressing = false;
     lastY = e.clientY;
-    timer = setTimeout(() => { pressing = true; if (navigator.vibrate) navigator.vibrate(10); }, delay);
+    timer = setTimeout(() => {
+      pressing = true;
+      el.__lpScrollActive = true;
+      if (navigator.vibrate) navigator.vibrate(10);
+    }, delay);
   });
   el.addEventListener('pointermove', (e) => {
     if (!pressing) return;
     const dy = e.clientY - lastY;
     lastY = e.clientY;
-    // 拖动方向 = 滚动方向（向下拖 = 向下滚）
     el.scrollTop += dy;
   });
-  const end = () => { pressing = false; clearTimeout(timer); };
+  const end = () => { pressing = false; el.__lpScrollActive = false; clearTimeout(timer); };
   el.addEventListener('pointerup', end);
   el.addEventListener('pointercancel', end);
 }
